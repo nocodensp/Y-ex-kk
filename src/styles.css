@@ -283,7 +283,9 @@ table.t tr.click:hover td { background: #FBF9FE; }
   .banner { font-size: 12.5px; padding: 8px 12px; text-align: left; }
 }
 .banner { display: flex; gap: 10px; align-items: center; justify-content: center; }
-.banner button { flex: none; border: 0; background: rgba(0,0,0,.06); border-radius: 99px; width: 28px; height: 28px; cursor: pointer; color: inherit; font-size: 16px; line-height: 1; }
+.banner-cta { background: var(--lavande); color: var(--violet); border-bottom: 1px solid var(--ligne); flex-wrap: wrap; }
+.banner-cta .btn { width: auto; height: auto; }
+.banner button:not(.btn) { flex: none; border: 0; background: rgba(0,0,0,.06); border-radius: 99px; width: 28px; height: 28px; cursor: pointer; color: inherit; font-size: 16px; line-height: 1; }
 
 /* très petits téléphones (320 px) */
 @media (max-width: 400px) { .member .mid b { white-space: normal; } .member .mtop { align-items: flex-start; } }

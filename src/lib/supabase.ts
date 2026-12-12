@@ -19,6 +19,7 @@ export interface Product {
   usage_notes: string; category: string; video_url: string | null;
   price: number; old_price: number | null; stock: number; reserved: number;
   low_stock_alert: number; photos: string[]; flash_ends_at: string | null; active: boolean;
+  flash_end_action: 'fermer' | 'prix_normal';
   created_at: string;
 }
 
@@ -56,6 +57,7 @@ const ERRORS: Record<string, string> = {
   ADMIN_EXISTE_DEJA: 'Un administrateur existe déjà. Demande une invitation.',
   LIVREUR_INVALIDE: 'Ce livreur est introuvable ou désactivé.',
   PROPRIETAIRE_PROTEGE: "Le compte de l'administrateur principal ne peut être ni supprimé, ni désactivé, ni limité.",
+  FRAIS_INVALIDES: 'Frais de livraison invalides.',
   RESERVE_PROPRIETAIRE: "Seul l'administrateur principal peut donner le droit de gérer l'équipe.",
 };
 

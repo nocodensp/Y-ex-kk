@@ -62,7 +62,49 @@ export default function Calls() {
           <div className="olist">{later.map((o) => <CallCard key={o.id} o={o} zones={zones} onDone={reload} />)}</div>
         </>
       )}
+      <Confirmed />
     </>
+  );
+}
+
+/** Commandes déjà confirmées, encore annulables si le client change d'avis avant la livraison */
+function Confirmed() {
+  const { orders, reload } = useOrders({ build: (q) => q.in('status', ['confirmee', 'en_route']).order('confirmed_at', { ascending: false }) });
+  const [target, setTarget] = useState<Order | null>(null);
+  const [reason, setReason] = useState('');
+  const [err, setErr] = useState<string | null>(null);
+  if (orders.length === 0) return null;
+  async function cancel() {
+    if (!target) return;
+    setErr(null);
+    const { error } = await supabase.rpc('cancel_order', { p_order: target.id, p_reason: reason });
+    if (error) { setErr(errorMessage(error)); return; }
+    setTarget(null); setReason(''); reload();
+  }
+  return (
+    <details className="card">
+      <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Confirmées, pas encore livrées ({orders.length})</summary>
+      <div className="stack" style={{ marginTop: 12 }}>
+        {orders.map((o) => (
+          <div key={o.id} className="row" style={{ justifyContent: 'space-between', borderTop: '1px solid var(--ligne)', paddingTop: 10 }}>
+            <span className="small"><b>{o.customer_name}</b> · {o.product_name} × {o.quantity} · {o.zone_label} <StatusPill status={o.status} /></span>
+            <button className="btn btn-ko btn-sm" onClick={() => setTarget(o)}>Annuler</button>
+          </div>
+        ))}
+      </div>
+      {target && (
+        <Modal label="Annuler la commande" onClose={() => setTarget(null)}>
+          <h2>Annuler {target.ref} ?</h2>
+          <p className="small muted">{target.customer_name} · {target.product_name} × {target.quantity}. Le stock est rendu et le livreur ne verra plus ce colis.</p>
+          <div className="filters">
+            {CANCEL_REASONS.map((r) => <button key={r} type="button" className={`chip ${reason === r ? 'on' : ''}`} onClick={() => setReason(r)}>{r}</button>)}
+          </div>
+          {err && <div className="alert alert-ko">{err}</div>}
+          <button className="btn btn-ko btn-block" disabled={!reason} onClick={cancel}>Annuler la commande</button>
+          <button className="btn btn-ghost btn-block" onClick={() => setTarget(null)}>Retour</button>
+        </Modal>
+      )}
+    </details>
   );
 }
 
@@ -87,6 +129,7 @@ function CallCard({ o, zones, onDone }: { o: Order; zones: Zone[]; onDone: () =>
   const [qty, setQty] = useState(o.quantity);
   const [zone, setZone] = useState(o.zone_id ?? '');
   const [landmark, setLandmark] = useState(o.landmark);
+  const [customFee, setCustomFee] = useState(o.zone_id ? '' : String(o.delivery_fee || ''));
   const [reason, setReason] = useState('');
   const late = o.status === 'nouvelle' && minutesSince(o.created_at) > 30;
 
@@ -98,6 +141,7 @@ function CallCard({ o, zones, onDone }: { o: Order; zones: Zone[]; onDone: () =>
       p_quantity: action === 'confirmer' ? qty : null,
       p_zone_id: action === 'confirmer' && zone ? zone : null,
       p_landmark: action === 'confirmer' ? landmark : null,
+      p_delivery_fee: action === 'confirmer' && !zone ? Number(customFee || 0) : null,
     });
     setBusy(false);
     if (error) { setErr(errorMessage(error)); return; }
@@ -105,7 +149,7 @@ function CallCard({ o, zones, onDone }: { o: Order; zones: Zone[]; onDone: () =>
     onDone();
   }
 
-  const zoneFee = zones.find((z) => z.id === zone)?.delivery_fee ?? o.delivery_fee;
+  const zoneFee = zone ? (zones.find((z) => z.id === zone)?.delivery_fee ?? o.delivery_fee) : Number(customFee || 0);
 
   return (
     <article className={`ocard ${late ? 'late' : ''}`}>
@@ -151,6 +195,12 @@ function CallCard({ o, zones, onDone }: { o: Order; zones: Zone[]; onDone: () =>
               {zones.map((z) => <option key={z.id} value={z.id}>{z.name} — {fcfa(z.delivery_fee)}</option>)}
             </select>
           </label>
+          {!zone && (
+            <label className="field"><span>Frais de livraison convenus (F CFA)</span>
+              <input className="input tab" inputMode="numeric" value={customFee} onChange={(e) => setCustomFee(e.target.value.replace(/\D/g, ''))} placeholder="3000" />
+              <small>Quartier hors liste ({o.zone_label}) : indique les frais annoncés au client.</small>
+            </label>
+          )}
           <label className="field"><span>Point de repère</span>
             <input className="input" value={landmark} onChange={(e) => setLandmark(e.target.value)} />
           </label>

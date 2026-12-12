@@ -1,23 +1,38 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Navigate, NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../../lib/auth';
-import { askNotificationPermission } from '../../lib/notify';
 import { can, homeFor, PERMS, ROLE_LABEL, type Perm } from '../../lib/perms';
+import { enablePush, pushState, type PushState } from '../../lib/push';
+import { errorMessage } from '../../lib/supabase';
 import { Icon } from '../../components/ui';
 
 /** Protège une page de l'équipe selon les droits, et n'affiche dans le menu que ce que la personne peut ouvrir. */
 export function StaffLayout({ need, children }: { need: Perm; children: ReactNode }) {
   const { session, profile, loading, signOut } = useAuth();
   const loc = useLocation();
-  const [perm, setPerm] = useState<string>(typeof Notification === 'undefined' ? 'unsupported' : Notification.permission);
-
+  const [push, setPush] = useState<PushState | null>(null);
+  const [pushErr, setPushErr] = useState<string | null>(null);
   const [hideBanner, setHideBanner] = useState(() => { try { return localStorage.getItem('yn-hide-notif') === '1'; } catch { return false; } });
-  useEffect(() => { if (perm === 'default') askNotificationPermission().then(setPerm); }, [perm]);
+
+  useEffect(() => {
+    if (!profile) return;
+    pushState().then(async (s) => {
+      setPush(s);
+      // déjà autorisé : on s'assure que ce téléphone est bien enregistré pour ce compte
+      if (s === 'on') enablePush(profile.id).catch(() => { /* réessayé à la prochaine ouverture */ });
+    });
+  }, [profile?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (loading) return <div className="empty">Chargement…</div>;
   if (!session) return <Navigate to="/connexion" state={{ from: loc.pathname }} replace />;
   if (!profile || !profile.active) return <Navigate to="/connexion" replace />;
   if (!can(profile, need)) return <Navigate to={homeFor(profile)} replace />;
+
+  async function activate() {
+    setPushErr(null);
+    try { setPush(await enablePush(profile!.id)); } catch (e) { setPushErr(errorMessage(e)); }
+  }
+  const hide = () => { setHideBanner(true); try { localStorage.setItem('yn-hide-notif', '1'); } catch { /* */ } };
 
   const links = PERMS.filter((p) => can(profile, p.key));
   return (
@@ -36,12 +51,25 @@ export function StaffLayout({ need, children }: { need: Perm; children: ReactNod
           {links.map((l) => <NavLink key={l.path} to={l.path} end>{l.nav}</NavLink>)}
         </div></nav>
       )}
-      {perm === 'denied' && !hideBanner && (
-        <div className="banner" role="status">
-          <span>Notifications bloquées : seul le son t'alerte quand l'application est ouverte. Autorise-les dans les réglages du navigateur.</span>
-          <button onClick={() => { setHideBanner(true); try { localStorage.setItem('yn-hide-notif', '1'); } catch { /* */ } }} aria-label="Masquer ce message">×</button>
+      {push === 'off' && (
+        <div className="banner banner-cta" role="status">
+          <span><b>Active les alertes sur ce téléphone</b> pour être prévenu des commandes, même application fermée.</span>
+          <button className="btn btn-primary btn-sm" onClick={activate}><Icon name="bell" size={16} /> Activer</button>
         </div>
       )}
+      {push === 'ios-install' && !hideBanner && (
+        <div className="banner" role="status">
+          <span>Sur iPhone : touche <b>Partager</b> puis <b>Sur l'écran d'accueil</b>, et ouvre l'application depuis l'icône pour recevoir les alertes.</span>
+          <button onClick={hide} aria-label="Masquer ce message">×</button>
+        </div>
+      )}
+      {push === 'denied' && !hideBanner && (
+        <div className="banner" role="status">
+          <span>Notifications bloquées : seul le son t'alerte quand l'application est ouverte. Autorise-les dans les réglages du navigateur.</span>
+          <button onClick={hide} aria-label="Masquer ce message">×</button>
+        </div>
+      )}
+      {pushErr && <div className="banner">{pushErr}</div>}
       <main className="wrap page" style={{ flex: 1 }}>{children}</main>
     </div>
   );

@@ -1,0 +1,113 @@
+// Yéex Ñàkk — fonction « notify » (Supabase Edge Function, Deno)
+// • GET  → renvoie la clé publique VAPID dont les téléphones ont besoin pour s'abonner
+// • POST { order_id } → appelée par la base à chaque changement de commande ; envoie une
+//   notification aux bonnes personnes (téléconseillers, livreur, administrateur).
+// Les clés VAPID sont créées automatiquement au premier appel et gardées dans la table
+// app_secrets, inaccessible depuis l'application : aucune clé n'est saisie à la main.
+import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
+import * as webpush from 'jsr:@negrel/webpush@0.5.0';
+
+const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+const CONTACT = 'https://yeexnakk.pages.dev';
+const cors = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'content-type, authorization, apikey, x-client-info',
+};
+const json = (b: unknown, status = 200) =>
+  new Response(JSON.stringify(b), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+
+let keysPromise: Promise<CryptoKeyPair> | null = null;
+function vapidKeys(): Promise<CryptoKeyPair> {
+  keysPromise ??= (async () => {
+    const { data } = await sb.from('app_secrets').select('value').eq('name', 'vapid').maybeSingle();
+    if (data?.value) return await webpush.importVapidKeys(data.value, { extractable: false });
+    const keys = await webpush.generateVapidKeys({ extractable: true });
+    const exported = await webpush.exportVapidKeys(keys);
+    const { error } = await sb.from('app_secrets').insert({ name: 'vapid', value: exported });
+    if (error) {
+      // une autre exécution a créé les clés en même temps : on reprend celles enregistrées
+      const again = await sb.from('app_secrets').select('value').eq('name', 'vapid').single();
+      return await webpush.importVapidKeys(again.data!.value, { extractable: false });
+    }
+    return keys;
+  })();
+  return keysPromise;
+}
+
+const fcfa = (n: number) => `${new Intl.NumberFormat('fr-FR').format(n).replace(/\s/g, ' ')} F CFA`;
+
+interface Profile { id: string; is_owner: boolean; permissions: string[]; active: boolean }
+
+async function recipients(filter: (p: Profile) => boolean): Promise<string[]> {
+  const { data } = await sb.from('profiles').select('id,is_owner,permissions,active').eq('active', true);
+  return ((data ?? []) as Profile[]).filter(filter).map((p) => p.id);
+}
+const hasPerm = (p: Profile, perm: string) => p.is_owner || p.permissions.includes(perm);
+
+async function send(userIds: string[], payload: Record<string, unknown>) {
+  if (userIds.length === 0) return 0;
+  const { data: subs } = await sb.from('push_subscriptions').select('*').in('user_id', userIds);
+  if (!subs?.length) return 0;
+  const appServer = await webpush.ApplicationServer.new({ contactInformation: CONTACT, vapidKeys: await vapidKeys() });
+  let sent = 0;
+  await Promise.all(subs.map(async (s) => {
+    try {
+      const subscriber = appServer.subscribe({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } });
+      await subscriber.pushTextMessage(JSON.stringify(payload), { urgency: webpush.Urgency.High, ttl: 3600 });
+      sent++;
+    } catch (e) {
+      // abonnement expiré (téléphone changé, application désinstallée) : on le retire
+      if (e instanceof webpush.PushMessageError && e.isGone()) {
+        await sb.from('push_subscriptions').delete().eq('endpoint', s.endpoint);
+      } else {
+        console.error('push', s.endpoint.slice(0, 60), String(e));
+      }
+    }
+  }));
+  return sent;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
+  try {
+    if (req.method === 'GET') {
+      const keys = await vapidKeys();
+      return json({ publicKey: await webpush.exportApplicationServerKey(keys) });
+    }
+    const { order_id } = await req.json();
+    if (!order_id) return json({ error: 'order_id manquant' }, 400);
+    const { data: o } = await sb.from('orders').select('*').eq('id', order_id).maybeSingle();
+    if (!o) return json({ ok: true, skipped: 'introuvable' });
+
+    // une seule notification par étape de chaque commande, même si la fonction est rappelée
+    const key = `${o.id}:${o.status}:${o.driver_id ?? '-'}`;
+    const { error: dup } = await sb.from('push_log').insert({ key });
+    if (dup) return json({ ok: true, skipped: 'déjà envoyé' });
+
+    const what = `${o.product_name} × ${o.quantity}`;
+    let ids: string[] = [];
+    let payload: Record<string, unknown> = {};
+    if (o.status === 'nouvelle') {
+      ids = await recipients((p) => hasPerm(p, 'appels'));
+      payload = { title: 'Nouvelle commande à appeler', body: `${o.customer_name} — ${what} — ${fcfa(o.total)}`, url: '/appels', tag: `c-${o.id}` };
+    } else if (o.status === 'confirmee' && o.driver_id) {
+      ids = [o.driver_id];
+      payload = { title: 'Nouvelle livraison', body: `${o.customer_name} · ${o.zone_label} — encaisser ${fcfa(o.total)}`, url: '/livraison', tag: `l-${o.id}` };
+    } else if (o.status === 'confirmee' && !o.driver_id) {
+      ids = await recipients((p) => hasPerm(p, 'commandes'));
+      payload = { title: 'Commande confirmée sans livreur', body: `${o.ref} · ${o.zone_label} — attribue un livreur`, url: '/admin/commandes', tag: `a-${o.id}` };
+    } else if (o.status === 'echec') {
+      ids = await recipients((p) => hasPerm(p, 'appels'));
+      payload = { title: 'Échec de livraison à rappeler', body: `${o.customer_name} — ${o.failure_reason ?? ''}`, url: '/appels', tag: `e-${o.id}` };
+    } else if (o.status === 'livree') {
+      ids = await recipients((p) => hasPerm(p, 'tableau_de_bord'));
+      payload = { title: 'Livrée et payée', body: `${o.ref} · ${o.customer_name} — ${fcfa(o.total)}`, url: '/admin', tag: `p-${o.id}` };
+    }
+    const sent = await send(ids, payload);
+    return json({ ok: true, sent });
+  } catch (e) {
+    console.error(e);
+    return json({ error: String(e) }, 500);
+  }
+});

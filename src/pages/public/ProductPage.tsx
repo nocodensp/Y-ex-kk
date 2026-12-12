@@ -6,6 +6,7 @@ import { Countdown, FlashBadge, Icon, Modal, StockMeter } from '../../components
 import { PublicLayout } from './PublicLayout';
 import { useSettings } from '../../lib/settings';
 import { toEmbed } from '../../lib/video';
+import { offerOf } from '../../lib/price';
 
 const OTHER = '__autre__';
 
@@ -49,8 +50,9 @@ export default function ProductPage() {
   const available = product ? Math.max(0, product.stock - product.reserved) : 0;
   const zone = zones.find((z) => z.id === form.zone);
   const fee = zone?.delivery_fee ?? 0;
-  const subtotal = (product?.price ?? 0) * qty;
-  const flashOver = ended || Boolean(product?.flash_ends_at && new Date(product.flash_ends_at) < new Date());
+  const offer = product ? offerOf(product, ended ? Date.now() + 1000 : Date.now()) : null;
+  const subtotal = (offer?.price ?? 0) * qty;
+  const flashOver = Boolean(offer?.closed);
   const soldOut = available <= 0;
 
   const problems = useMemo(() => {
@@ -123,8 +125,7 @@ export default function ProductPage() {
 
   const photos = product.photos.length ? product.photos : [];
   const video = toEmbed(product.video_url);
-  const discount = product.old_price && product.old_price > product.price
-    ? Math.round((1 - product.price / product.old_price) * 100) : 0;
+  const discount = offer?.discount ?? 0;
 
   return (
     <PublicLayout>
@@ -137,7 +138,7 @@ export default function ProductPage() {
         <div className="gallery">
           <div className="main">
             {photos.length ? <img src={photos[photo]} alt={product.name} /> : <span className="muted">Photo bientôt disponible</span>}
-            {product.flash_ends_at && !flashOver && <FlashBadge />}
+            {offer?.flashLive && !ended && <FlashBadge />}
             {video && (
               <button className="video-btn" onClick={() => setShowVideo(true)}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg> Voir la vidéo
@@ -159,11 +160,11 @@ export default function ProductPage() {
           <div className="panel">
             <h1>{product.name}</h1>
             <div className="row" style={{ alignItems: 'baseline' }}>
-              <span className="price">{fcfa(product.price).replace(' F CFA', '')} <small>F CFA</small></span>
-              {product.old_price ? <span className="old">{fcfa(product.old_price)}</span> : null}
+              <span className="price">{fcfa(offer!.price).replace(' F CFA', '')} <small>F CFA</small></span>
+              {offer?.old ? <span className="old">{fcfa(offer.old)}</span> : null}
               {discount > 0 && <span className="remise">−{discount}&nbsp;%</span>}
             </div>
-            {product.flash_ends_at && !flashOver && (
+            {offer?.flashLive && !ended && product.flash_ends_at && (
               <div className="stack" style={{ gap: 6 }}>
                 <span className="small muted">La vente se termine dans</span>
                 <Countdown until={product.flash_ends_at} onEnd={() => setEnded(true)} />

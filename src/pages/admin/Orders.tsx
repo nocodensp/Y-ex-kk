@@ -85,6 +85,14 @@ function OrderDetail({ o, team, onClose, onChange }: { o: Order; team: Profile[]
     supabase.from('order_events').select('*').eq('order_id', o.id).order('created_at').then(({ data }) => setEvents((data ?? []) as Event[]));
   }, [o.id, o.status]);
 
+  const [cancelling, setCancelling] = useState(false);
+  const [reason, setReason] = useState('');
+  async function cancel() {
+    setErr(null);
+    const { error } = await supabase.rpc('cancel_order', { p_order: o.id, p_reason: reason });
+    if (error) setErr(errorMessage(error)); else { setCancelling(false); onChange(); }
+  }
+
   async function assign() {
     setErr(null);
     const { error } = await supabase.rpc('assign_driver', { p_order: o.id, p_driver: driver || null });
@@ -118,6 +126,25 @@ function OrderDetail({ o, team, onClose, onChange }: { o: Order; team: Profile[]
         </div>
       )}
       {err && <div className="alert alert-ko">{err}</div>}
+      {o.status !== 'livree' && o.status !== 'annulee' && (
+        cancelling ? (
+          <div className="field">
+            <span>Pourquoi annuler cette commande ?</span>
+            <div className="filters">
+              {['Le client a changé d\'avis', 'Produit indisponible', 'Commande en double', 'Client injoignable', 'Autre'].map((r) => (
+                <button key={r} type="button" className={`chip ${reason === r ? 'on' : ''}`} onClick={() => setReason(r)}>{r}</button>
+              ))}
+            </div>
+            <div className="row">
+              <button className="btn btn-ko btn-sm" disabled={!reason} onClick={cancel}>Confirmer l'annulation</button>
+              <button className="btn btn-ghost btn-sm" onClick={() => { setCancelling(false); setReason(''); }}>Retour</button>
+            </div>
+            <small>Le stock réservé est rendu et le livreur ne voit plus ce colis.</small>
+          </div>
+        ) : (
+          <button className="btn btn-ko btn-sm" style={{ justifySelf: 'start' }} onClick={() => setCancelling(true)}><Icon name="x" size={16} /> Annuler la commande</button>
+        )
+      )}
       <div className="stack" style={{ gap: 8 }}>
         <b style={{ fontFamily: 'var(--display)', color: 'var(--violet)' }}>Historique</b>
         {events.map((e) => (

@@ -93,14 +93,16 @@ function Share({ title, path, onClose }: { title: string; path: string; onClose:
   );
 }
 
-/** Réduit une photo à 1200 px et la convertit en WebP (photos légères pour les petits forfaits) */
+/** Réduit une photo à 1200 px et la convertit en JPEG (léger, et lu par Facebook et WhatsApp pour l'aperçu des liens) */
 async function compress(file: File): Promise<Blob> {
   const bmp = await createImageBitmap(file);
   const scale = Math.min(1, 1200 / Math.max(bmp.width, bmp.height));
   const c = document.createElement('canvas');
   c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
-  c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
-  return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('compression'))), 'image/webp', 0.82));
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, c.width, c.height);
+  ctx.drawImage(bmp, 0, 0, c.width, c.height);
+  return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('compression'))), 'image/jpeg', 0.82));
 }
 
 const toLocalInput = (iso: string | null) => {
@@ -115,6 +117,7 @@ function Editor({ product, categories, onClose, onSaved }: { product: Product | 
   const [name, setName] = useState(product?.name ?? '');
   const [category, setCategory] = useState(product?.category ?? '');
   const [video, setVideo] = useState(product?.video_url ?? '');
+  const [endAction, setEndAction] = useState<'fermer' | 'prix_normal'>(product?.flash_end_action ?? 'fermer');
   const [usage, setUsage] = useState(product?.usage_notes ?? '');
   const [slug, setSlug] = useState(product?.slug ?? '');
   const [price, setPrice] = useState(product?.price?.toString() ?? '');
@@ -135,8 +138,8 @@ function Editor({ product, categories, onClose, onSaved }: { product: Product | 
       const folder = slug || slugify(name) || 'produit';
       for (const f of Array.from(files).slice(0, 6)) {
         const blob = await compress(f);
-        const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.webp`;
-        const { error } = await supabase.storage.from('produits').upload(path, blob, { contentType: 'image/webp', cacheControl: '31536000' });
+        const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.jpg`;
+        const { error } = await supabase.storage.from('produits').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
         if (error) throw error;
         setPhotos((p) => [...p, supabase.storage.from('produits').getPublicUrl(path).data.publicUrl]);
       }
@@ -151,6 +154,7 @@ function Editor({ product, categories, onClose, onSaved }: { product: Product | 
       name: name.trim(), slug: s, price: Number(price), old_price: oldPrice ? Number(oldPrice) : null,
       stock: Number(stock || 0), low_stock_alert: Number(alertAt || 0), description: desc,
       category: category.trim() || 'Divers', usage_notes: usage, video_url: video.trim() || null,
+      flash_end_action: endAction === 'prix_normal' && oldPrice ? 'prix_normal' : 'fermer',
       flash_ends_at: flash ? new Date(flash).toISOString() : null, active, photos,
     };
     if (!row.name || !Number.isFinite(row.price) || row.price < 0) { setErr('Indique au moins le nom et le prix.'); return; }
@@ -189,8 +193,20 @@ function Editor({ product, categories, onClose, onSaved }: { product: Product | 
         </div>
         <label className="field"><span>Fin de la vente flash (facultatif)</span>
           <input className="input" type="datetime-local" value={flash} onChange={(e) => setFlash(e.target.value)} />
-          <small>Le compte à rebours s'affiche et les commandes se ferment à cette heure.</small>
+          <small>Le compte à rebours s'affiche jusqu'à cette heure.</small>
         </label>
+        {flash && (
+          <div className="field"><span>À la fin de la vente flash</span>
+            <div className="filters">
+              <button type="button" className={`chip ${endAction === 'fermer' ? 'on' : ''}`} onClick={() => setEndAction('fermer')}>Fermer la vente</button>
+              <button type="button" className={`chip ${endAction === 'prix_normal' ? 'on' : ''}`} onClick={() => setEndAction('prix_normal')} disabled={!oldPrice}>Revenir au prix normal</button>
+            </div>
+            <small>{endAction === 'prix_normal'
+              ? `Après la fin, le produit reste en vente au prix normal (${oldPrice ? fcfa(Number(oldPrice)) : 'prix barré'}).`
+              : 'Après la fin, le produit affiche « Trop tard » et ne peut plus être commandé.'}
+              {!oldPrice && ' Pour revenir au prix normal, renseigne d\'abord le prix barré.'}</small>
+          </div>
+        )}
         <label className="field"><span>Description</span>
           <textarea className="textarea" value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Marque, modèle, caractéristiques utiles, garantie…" />
         </label>
