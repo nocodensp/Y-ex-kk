@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   viewBox="0 0 320 320"
+   width="512"
+   height="512"
+   version="1.1"
+   id="svg4"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <title
+     id="title1">Yéex Ñàkk — icône</title>
+  <defs
+     id="defs2">
+    <linearGradient
+       id="orange"
+       x1="0"
+       y1="0"
+       x2="1"
+       y2="0">
+      <stop
+         offset="0"
+         stop-color="#FF9500"
+         id="stop1" />
+      <stop
+         offset="1"
+         stop-color="#FF5A1F"
+         id="stop2" />
+    </linearGradient>
+  </defs>
+  <rect
+     id="fond"
+     width="320"
+     height="320"
+     rx="72"
+     fill="#4A0B73" />
+  <g
+     transform="translate(26 31) scale(0.85)"
+     id="g4">
+    <g
+       id="vitesse"
+       stroke="#FF8A00"
+       stroke-width="15"
+       stroke-linecap="round">
+      <line
+         x1="22"
+         y1="112"
+         x2="112"
+         y2="112"
+         id="line2" />
+      <line
+         x1="44"
+         y1="144"
+         x2="120"
+         y2="144"
+         id="line3" />
+      <line
+         x1="66"
+         y1="176"
+         x2="128"
+         y2="176"
+         id="line4" />
+    </g>
+    <path
+       id="panier"
+       d="M136 92 L282 82 Q296 81 293 95 L274 176 Q271 188 258 188 L166 192 Z"
+       fill="url(#orange)" />
+    <path
+       id="poignee"
+       d="M96 66 H124 L162 206 H268"
+       fill="none"
+       stroke="#FFFFFF"
+       stroke-width="18"
+       stroke-linecap="round"
+       stroke-linejoin="round" />
+    <rect
+       id="sac"
+       x="182"
+       y="114"
+       width="62"
+       height="58"
+       rx="11"
+       fill="#FFFFFF" />
+    <path
+       id="anse"
+       d="M198 116 v-8 a15 15 0 0 1 30 0 v8"
+       fill="none"
+       stroke="#FFFFFF"
+       stroke-width="7"
+       stroke-linecap="round" />
+    <path
+       id="sourire"
+       d="M199 136 Q213 154 227 136"
+       fill="none"
+       stroke="#FF7A00"
+       stroke-width="7"
+       stroke-linecap="round" />
+    <circle
+       id="roue1"
+       cx="180"
+       cy="244"
+       r="17"
+       fill="#FFFFFF" />
+    <circle
+       id="roue2"
+       cx="250"
+       cy="244"
+       r="17"
+       fill="#FFFFFF" />
+  </g>
+</svg>

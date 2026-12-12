@@ -1,0 +1,95 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import type { OrderStatus } from '../lib/supabase';
+import { STATUS_LABEL } from '../lib/format';
+
+type IconName = 'bolt' | 'phone' | 'wa' | 'truck' | 'wallet' | 'shield' | 'check' | 'x' | 'pin' | 'msg' | 'back' | 'bell' | 'copy' | 'logout' | 'plus';
+
+const PATHS: Record<IconName, ReactNode> = {
+  bolt: <path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="currentColor" stroke="none" />,
+  phone: <path d="M5 3h3l2 5-2.5 1.5a11 11 0 0 0 7 7L16 14l5 2v3a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2" />,
+  wa: <><path d="M3.5 20.5 5 16a8.5 8.5 0 1 1 3 3z" /><path d="M9 9.5c.3 2 2.5 4.2 4.5 4.5l1-1.2 1.8.8c-.2 1-1 1.7-2 1.6-3.2-.4-6-3.2-6.4-6.4-.1-1 .6-1.8 1.6-2l.8 1.8z" /></>,
+  truck: <><path d="M2 6h11v10H2zM13 9h4l4 4v3h-8z" /><circle cx="6" cy="18" r="2" /><circle cx="17" cy="18" r="2" /></>,
+  wallet: <><path d="M3 7a2 2 0 0 1 2-2h13v4" /><path d="M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2z" /><circle cx="16" cy="14.5" r="1.2" /></>,
+  shield: <><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" /><path d="m8.5 12 2.5 2.5 4.5-5" /></>,
+  check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+  x: <path d="M6 6l12 12M18 6 6 18" />,
+  pin: <><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></>,
+  msg: <path d="M4 5h16v11H8l-4 4z" />,
+  back: <path d="M15 5l-7 7 7 7" />,
+  bell: <><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z" /><path d="M10 21h4" /></>,
+  copy: <><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" /></>,
+  logout: <><path d="M15 4h4v16h-4" /><path d="M10 8l-4 4 4 4M6 12h10" /></>,
+  plus: <path d="M12 5v14M5 12h14" />,
+};
+
+export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{PATHS[name]}</svg>
+  );
+}
+
+export const StatusPill = ({ status }: { status: OrderStatus }) => (
+  <span className={`pill st-${status}`}>{STATUS_LABEL[status]}</span>
+);
+
+export function FlashBadge({ label = 'Vente flash' }: { label?: string }) {
+  return <span className="badge-flash"><Icon name="bolt" size={14} /><span>{label}</span></span>;
+}
+
+/** Compte à rebours relié à une heure de fin réelle */
+export function Countdown({ until, onEnd }: { until: string; onEnd?: () => void }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  const left = Math.max(0, new Date(until).getTime() - now);
+  useEffect(() => { if (left === 0) onEnd?.(); }, [left === 0]); // eslint-disable-line react-hooks/exhaustive-deps
+  const h = Math.floor(left / 3600000), m = Math.floor(left / 60000) % 60, s = Math.floor(left / 1000) % 60;
+  const p = (n: number) => String(n).padStart(2, '0');
+  const days = Math.floor(h / 24);
+  return (
+    <div className="cd" role="timer" aria-label={`Fin dans ${h} heures ${m} minutes`}>
+      {days > 0
+        ? <><span className="c"><b>{p(days)}</b><span>J</span></span><span className="sep">:</span>
+            <span className="c"><b>{p(h % 24)}</b><span>H</span></span><span className="sep">:</span>
+            <span className="c"><b>{p(m)}</b><span>MIN</span></span></>
+        : <><span className="c"><b>{p(h)}</b><span>H</span></span><span className="sep">:</span>
+            <span className="c"><b>{p(m)}</b><span>MIN</span></span><span className="sep">:</span>
+            <span className="c"><b>{p(s)}</b><span>S</span></span></>}
+    </div>
+  );
+}
+
+export function StockMeter({ available, total }: { available: number; total: number }) {
+  if (available <= 0) return <p className="stock-txt" style={{ color: 'var(--ko)' }}>Épuisé</p>;
+  const pct = total > 0 ? Math.max(6, Math.min(100, (available / total) * 100)) : 100;
+  return (
+    <div className="stock">
+      <span className="stock-txt">{available <= 10 ? <>Plus que <b>{available}</b> en stock</> : <>En stock</>}</span>
+      {available <= 10 && <div className="rail"><i style={{ width: `${pct}%` }} /></div>}
+    </div>
+  );
+}
+
+export function Modal({ children, onClose, label }: { children: ReactNode; onClose: () => void; label: string }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', k);
+    const prev = document.body.style.overflow; document.body.style.overflow = 'hidden';
+    return () => { window.removeEventListener('keydown', k); document.body.style.overflow = prev; };
+  }, [onClose]);
+  return (
+    <div className="overlay" onClick={onClose}>
+      <div className="modal" role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function Empty({ title, children }: { title: string; children?: ReactNode }) {
+  return <div className="empty"><b>{title}</b>{children}</div>;
+}
+
+export function Spinner() {
+  return <div className="empty"><span className="muted">Chargement…</span></div>;
+}

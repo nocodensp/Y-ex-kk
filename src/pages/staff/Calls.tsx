@@ -1,0 +1,156 @@
+import { useEffect, useState } from 'react';
+import { supabase, errorMessage, type Order, type Zone } from '../../lib/supabase';
+import { useOrders } from '../../lib/useOrders';
+import { fcfa, minutesSince, phone as fmtPhone, telLink, timeAgo, waLink } from '../../lib/format';
+import { Empty, Icon, Modal, Spinner, StatusPill } from '../../components/ui';
+
+const CANCEL_REASONS = ['A changé d\'avis', 'Trop cher', 'Commande en double', 'Faux numéro', 'Ne livre pas dans sa zone', 'Autre'];
+
+export default function Calls() {
+  const [tick, setTick] = useState(0);
+  useEffect(() => { const t = setInterval(() => setTick((x) => x + 1), 30000); return () => clearInterval(t); }, []);
+
+  const { orders, loading, error, reload } = useOrders({
+    build: (q) => q.in('status', ['nouvelle', 'a_rappeler', 'echec']).order('next_call_at', { ascending: true }),
+    alertWhen: (o, prev) => (!prev ? `Nouvelle commande : ${o.customer_name} — ${o.product_name} × ${o.quantity}` : null),
+  });
+  const [zones, setZones] = useState<Zone[]>([]);
+  useEffect(() => { supabase.from('zones').select('*').eq('active', true).order('sort_order').then(({ data }) => setZones((data ?? []) as Zone[])); }, []);
+
+  const now = Date.now() + tick * 0;
+  const due = orders.filter((o) => new Date(o.next_call_at).getTime() <= now);
+  const later = orders.filter((o) => new Date(o.next_call_at).getTime() > now);
+
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <h1>À appeler</h1>
+          <p className="muted small">La plus ancienne en haut. Appelle, puis choisis le résultat de l'appel.</p>
+        </div>
+        <span className="pill st-nouvelle" style={{ fontSize: 14 }}>{due.length} maintenant</span>
+      </div>
+      {error && <div className="alert alert-ko">{error}</div>}
+      {loading ? <Spinner /> : due.length === 0 ? (
+        <div className="card"><Empty title="Aucune commande à appeler">Les nouvelles commandes apparaîtront ici avec une alerte sonore.</Empty></div>
+      ) : (
+        <div className="olist">{due.map((o) => <CallCard key={o.id} o={o} zones={zones} onDone={reload} />)}</div>
+      )}
+      {later.length > 0 && (
+        <>
+          <h2 style={{ fontSize: 18, marginTop: 8 }}>À rappeler plus tard</h2>
+          <div className="olist">{later.map((o) => <CallCard key={o.id} o={o} zones={zones} onDone={reload} />)}</div>
+        </>
+      )}
+    </>
+  );
+}
+
+function History({ phone }: { phone: string }) {
+  const [h, setH] = useState<{ total: number; livrees: number; annulees: number; echecs: number } | null>(null);
+  useEffect(() => { supabase.rpc('customer_history', { p_phone: phone }).then(({ data }) => setH(data)); }, [phone]);
+  if (!h || h.total <= 1) return <div className="hist"><span>Nouveau client</span></div>;
+  return (
+    <div className="hist">
+      <span>{h.total} commandes</span>
+      {h.livrees > 0 && <span className="good">{h.livrees} livrée{h.livrees > 1 ? 's' : ''}</span>}
+      {h.echecs > 0 && <span className="bad">{h.echecs} échec{h.echecs > 1 ? 's' : ''} à la livraison</span>}
+      {h.annulees > 0 && <span className="bad">{h.annulees} annulée{h.annulees > 1 ? 's' : ''}</span>}
+    </div>
+  );
+}
+
+function CallCard({ o, zones, onDone }: { o: Order; zones: Zone[]; onDone: () => void }) {
+  const [mode, setMode] = useState<null | 'confirm' | 'cancel'>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [qty, setQty] = useState(o.quantity);
+  const [zone, setZone] = useState(o.zone_id ?? '');
+  const [landmark, setLandmark] = useState(o.landmark);
+  const [reason, setReason] = useState('');
+  const late = o.status === 'nouvelle' && minutesSince(o.created_at) > 30;
+
+  async function act(action: 'confirmer' | 'pas_de_reponse' | 'annuler') {
+    setBusy(true); setErr(null);
+    const { error } = await supabase.rpc('agent_action', {
+      p_order: o.id, p_action: action,
+      p_reason: action === 'annuler' ? reason : null,
+      p_quantity: action === 'confirmer' ? qty : null,
+      p_zone_id: action === 'confirmer' && zone ? zone : null,
+      p_landmark: action === 'confirmer' ? landmark : null,
+    });
+    setBusy(false);
+    if (error) { setErr(errorMessage(error)); return; }
+    setMode(null);
+    onDone();
+  }
+
+  const zoneFee = zones.find((z) => z.id === zone)?.delivery_fee ?? o.delivery_fee;
+
+  return (
+    <article className={`ocard ${late ? 'late' : ''}`}>
+      <div className="top">
+        <div>
+          <div className="name">{o.customer_name}</div>
+          <div className="meta">{o.ref} · {timeAgo(o.created_at)}{o.call_attempts > 0 ? ` · ${o.call_attempts} appel${o.call_attempts > 1 ? 's' : ''} sans réponse` : ''}</div>
+        </div>
+        <StatusPill status={o.status} />
+      </div>
+      {o.status === 'echec' && o.failure_reason && <div className="alert alert-ko">Échec de livraison : {o.failure_reason}</div>}
+      <div className="prod"><span>{o.product_name} × {o.quantity}</span><b>{fcfa(o.total)}</b></div>
+      <div className="meta" style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}>
+        <Icon name="pin" size={16} /><span><b style={{ color: 'var(--encre)' }}>{o.zone_label}</b>{o.landmark ? ` — ${o.landmark}` : ''}{!o.zone_id ? ' · frais de livraison à fixer' : ''}</span>
+      </div>
+      {o.message && <div className="msg">« {o.message} »</div>}
+      <History phone={o.customer_phone} />
+      <div className="actions">
+        <a className="btn btn-primary" href={telLink(o.customer_phone)}><Icon name="phone" /> {fmtPhone(o.customer_phone)}</a>
+        <a className="btn btn-soft" href={waLink(o.customer_phone, `Bonjour ${o.customer_name}, c'est Yéex Ñàkk pour votre commande ${o.ref} (${o.product_name}).`)} target="_blank" rel="noreferrer"><Icon name="wa" /> WhatsApp</a>
+      </div>
+      <div className="actions">
+        <button className="btn btn-ok" onClick={() => setMode('confirm')} disabled={busy}><Icon name="check" /> Confirmée</button>
+        <button className="btn btn-soft" onClick={() => act('pas_de_reponse')} disabled={busy}>Pas de réponse</button>
+        <button className="btn btn-ko" onClick={() => setMode('cancel')} disabled={busy}><Icon name="x" /> Annuler</button>
+      </div>
+      {err && !mode && <div className="alert alert-ko">{err}</div>}
+
+      {mode === 'confirm' && (
+        <Modal label="Confirmer la commande" onClose={() => setMode(null)}>
+          <h2>Le client confirme ?</h2>
+          <p className="small muted">Corrige si besoin, puis envoie au livreur.</p>
+          <label className="field"><span>Quantité</span>
+            <div className="qty">
+              <button type="button" onClick={() => setQty((q) => Math.max(1, q - 1))}>−</button>
+              <output>{qty}</output>
+              <button type="button" onClick={() => setQty((q) => Math.min(20, q + 1))}>+</button>
+            </div>
+          </label>
+          <label className="field"><span>Quartier</span>
+            <select className="select" value={zone} onChange={(e) => setZone(e.target.value)}>
+              {!o.zone_id && <option value="">{o.zone_label} (hors liste)</option>}
+              {zones.map((z) => <option key={z.id} value={z.id}>{z.name} — {fcfa(z.delivery_fee)}</option>)}
+            </select>
+          </label>
+          <label className="field"><span>Point de repère</span>
+            <input className="input" value={landmark} onChange={(e) => setLandmark(e.target.value)} />
+          </label>
+          <div className="sum tab"><div className="tot"><span>Le livreur encaissera</span><span>{fcfa(o.unit_price * qty + zoneFee)}</span></div></div>
+          {err && <div className="alert alert-ko">{err}</div>}
+          <button className="btn btn-ok btn-block" onClick={() => act('confirmer')} disabled={busy}>{busy ? 'Envoi…' : 'Confirmer et envoyer au livreur'}</button>
+          <button className="btn btn-ghost btn-block" onClick={() => setMode(null)}>Retour</button>
+        </Modal>
+      )}
+      {mode === 'cancel' && (
+        <Modal label="Annuler la commande" onClose={() => setMode(null)}>
+          <h2>Pourquoi annuler ?</h2>
+          <div className="filters">
+            {CANCEL_REASONS.map((r) => <button key={r} type="button" className={`chip ${reason === r ? 'on' : ''}`} onClick={() => setReason(r)}>{r}</button>)}
+          </div>
+          {err && <div className="alert alert-ko">{err}</div>}
+          <button className="btn btn-ko btn-block" onClick={() => act('annuler')} disabled={busy || !reason}>Annuler la commande</button>
+          <button className="btn btn-ghost btn-block" onClick={() => setMode(null)}>Retour</button>
+        </Modal>
+      )}
+    </article>
+  );
+}

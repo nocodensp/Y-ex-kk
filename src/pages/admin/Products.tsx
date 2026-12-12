@@ -1,0 +1,200 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { supabase, errorMessage, type Product } from '../../lib/supabase';
+import { fcfa, slugify } from '../../lib/format';
+import { Empty, Icon, Modal, Spinner } from '../../components/ui';
+
+const SOURCES = [{ k: 'fb', l: 'Facebook' }, { k: 'ig', l: 'Instagram' }, { k: 'wa', l: 'WhatsApp' }, { k: 'tt', l: 'TikTok' }];
+
+export default function Products() {
+  const [list, setList] = useState<Product[] | null>(null);
+  const [edit, setEdit] = useState<Product | 'new' | null>(null);
+  const [share, setShare] = useState<Product | null>(null);
+
+  const load = () => supabase.from('products').select('*').order('created_at', { ascending: false })
+    .then(({ data }) => setList((data ?? []) as Product[]));
+  useEffect(() => {
+    load();
+    const ch = supabase.channel('products-admin').on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, load).subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, []);
+
+  return (
+    <>
+      <div className="page-head">
+        <h1>Produits et stock</h1>
+        <button className="btn btn-buy btn-sm" onClick={() => setEdit('new')}><Icon name="plus" /> Nouveau produit</button>
+      </div>
+      {!list ? <Spinner /> : list.length === 0 ? (
+        <div className="card"><Empty title="Aucun produit">Ajoute ton premier produit pour obtenir son lien de commande.</Empty></div>
+      ) : (
+        <div className="tablewrap">
+          <table className="t">
+            <thead><tr><th>Produit</th><th>Prix</th><th>Stock</th><th>Réservé</th><th>Disponible</th><th>État</th><th></th></tr></thead>
+            <tbody>
+              {list.map((p) => {
+                const avail = p.stock - p.reserved;
+                return (
+                  <tr key={p.id}>
+                    <td><div className="row" style={{ flexWrap: 'nowrap' }}>
+                      {p.photos[0] ? <img className="prod-thumb" src={p.photos[0]} alt="" /> : <span className="prod-thumb" />}
+                      <span><b style={{ fontWeight: 600 }}>{p.name}</b><div className="muted small">/p/{p.slug}</div></span>
+                    </div></td>
+                    <td className="tab" style={{ whiteSpace: 'nowrap' }}>{fcfa(p.price)}</td>
+                    <td className="tab">{p.stock}</td>
+                    <td className="tab">{p.reserved}</td>
+                    <td className="tab"><b style={{ color: avail <= p.low_stock_alert ? 'var(--ko)' : 'var(--ok)' }}>{avail}</b></td>
+                    <td>{!p.active ? <span className="pill st-annulee">Masqué</span>
+                      : p.flash_ends_at && new Date(p.flash_ends_at) < new Date() ? <span className="pill st-echec">Vente terminée</span>
+                      : avail <= 0 ? <span className="pill st-echec">Épuisé</span> : <span className="pill st-livree">En ligne</span>}</td>
+                    <td><div className="row" style={{ flexWrap: 'nowrap' }}>
+                      <button className="btn btn-soft btn-sm" onClick={() => setShare(p)}><Icon name="copy" size={16} /> Lien</button>
+                      <button className="btn btn-ghost btn-sm" onClick={() => setEdit(p)}>Modifier</button>
+                    </div></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {edit && <Editor product={edit === 'new' ? null : edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load(); }} />}
+      {share && <Share p={share} onClose={() => setShare(null)} />}
+    </>
+  );
+}
+
+function Share({ p, onClose }: { p: Product; onClose: () => void }) {
+  const [copied, setCopied] = useState<string | null>(null);
+  const url = (src: string) => `${location.origin}/p/${p.slug}?src=${src}`;
+  async function copy(src: string) {
+    try { await navigator.clipboard.writeText(url(src)); setCopied(src); } catch { setCopied(null); }
+  }
+  return (
+    <Modal label="Liens du produit" onClose={onClose}>
+      <h2>Partager « {p.name} »</h2>
+      <p className="small muted">Utilise le lien de chaque réseau : le tableau de bord saura d'où viennent les commandes.</p>
+      {SOURCES.map((s) => (
+        <div key={s.k} className="field"><span>{s.l}</span>
+          <div className="link-copy">
+            <input className="input" readOnly value={url(s.k)} onFocus={(e) => e.target.select()} />
+            <button className="btn btn-primary btn-sm" onClick={() => copy(s.k)}>{copied === s.k ? 'Copié' : 'Copier'}</button>
+          </div>
+        </div>
+      ))}
+      <button className="btn btn-ghost btn-block" onClick={onClose}>Fermer</button>
+    </Modal>
+  );
+}
+
+/** Réduit une photo à 1200 px et la convertit en WebP (photos légères pour les petits forfaits) */
+async function compress(file: File): Promise<Blob> {
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, 1200 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+  c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
+  return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('compression'))), 'image/webp', 0.82));
+}
+
+const toLocalInput = (iso: string | null) => {
+  if (!iso) return '';
+  const d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 16);
+};
+
+function Editor({ product, onClose, onSaved }: { product: Product | null; onClose: () => void; onSaved: () => void }) {
+  const [name, setName] = useState(product?.name ?? '');
+  const [slug, setSlug] = useState(product?.slug ?? '');
+  const [price, setPrice] = useState(product?.price?.toString() ?? '');
+  const [oldPrice, setOldPrice] = useState(product?.old_price?.toString() ?? '');
+  const [stock, setStock] = useState(product?.stock?.toString() ?? '');
+  const [alertAt, setAlertAt] = useState(product?.low_stock_alert?.toString() ?? '3');
+  const [desc, setDesc] = useState(product?.description ?? '');
+  const [flash, setFlash] = useState(toLocalInput(product?.flash_ends_at ?? null));
+  const [active, setActive] = useState(product?.active ?? true);
+  const [photos, setPhotos] = useState<string[]>(product?.photos ?? []);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  async function upload(files: FileList | null) {
+    if (!files?.length) return;
+    setBusy(true); setErr(null);
+    try {
+      const folder = slug || slugify(name) || 'produit';
+      for (const f of Array.from(files).slice(0, 6)) {
+        const blob = await compress(f);
+        const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.webp`;
+        const { error } = await supabase.storage.from('produits').upload(path, blob, { contentType: 'image/webp', cacheControl: '31536000' });
+        if (error) throw error;
+        setPhotos((p) => [...p, supabase.storage.from('produits').getPublicUrl(path).data.publicUrl]);
+      }
+    } catch (e) { setErr(errorMessage(e)); } finally { setBusy(false); }
+  }
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    setErr(null);
+    const s = slug || slugify(name);
+    const row = {
+      name: name.trim(), slug: s, price: Number(price), old_price: oldPrice ? Number(oldPrice) : null,
+      stock: Number(stock || 0), low_stock_alert: Number(alertAt || 0), description: desc,
+      flash_ends_at: flash ? new Date(flash).toISOString() : null, active, photos,
+    };
+    if (!row.name || !Number.isFinite(row.price) || row.price < 0) { setErr('Indique au moins le nom et le prix.'); return; }
+    if (product && row.stock < product.reserved) { setErr(`Le stock ne peut pas être inférieur aux ${product.reserved} pièce(s) réservée(s) par des commandes en cours.`); return; }
+    setBusy(true);
+    const { error } = product
+      ? await supabase.from('products').update(row).eq('id', product.id)
+      : await supabase.from('products').insert(row);
+    setBusy(false);
+    if (error) { setErr(error.message.includes('duplicate') ? 'Ce lien (slug) existe déjà : change-le.' : errorMessage(error)); return; }
+    onSaved();
+  }
+
+  return (
+    <Modal label={product ? 'Modifier le produit' : 'Nouveau produit'} onClose={onClose}>
+      <form className="stack" onSubmit={save}>
+        <h2>{product ? 'Modifier le produit' : 'Nouveau produit'}</h2>
+        <label className="field"><span>Nom du produit</span>
+          <input className="input" value={name} onChange={(e) => { setName(e.target.value); if (!product) setSlug(slugify(e.target.value)); }} required placeholder="Ventilateur sur pied 16 pouces" />
+        </label>
+        <label className="field"><span>Lien</span>
+          <input className="input" value={slug} onChange={(e) => setSlug(slugify(e.target.value))} placeholder="ventilateur-16" />
+          <small>yeexnakk…/p/{slug || '…'}</small>
+        </label>
+        <div className="grid2" style={{ gridTemplateColumns: '1fr 1fr' }}>
+          <label className="field"><span>Prix de vente (F CFA)</span><input className="input" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ''))} required /></label>
+          <label className="field"><span>Prix barré (facultatif)</span><input className="input" inputMode="numeric" value={oldPrice} onChange={(e) => setOldPrice(e.target.value.replace(/\D/g, ''))} /></label>
+          <label className="field"><span>Stock total</span><input className="input" inputMode="numeric" value={stock} onChange={(e) => setStock(e.target.value.replace(/\D/g, ''))} /></label>
+          <label className="field"><span>Alerte stock bas à</span><input className="input" inputMode="numeric" value={alertAt} onChange={(e) => setAlertAt(e.target.value.replace(/\D/g, ''))} /></label>
+        </div>
+        <label className="field"><span>Fin de la vente flash (facultatif)</span>
+          <input className="input" type="datetime-local" value={flash} onChange={(e) => setFlash(e.target.value)} />
+          <small>Le compte à rebours s'affiche et les commandes se ferment à cette heure.</small>
+        </label>
+        <label className="field"><span>Description</span>
+          <textarea className="textarea" value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Marque, modèle, caractéristiques utiles, garantie…" />
+        </label>
+        <div className="field"><span>Photos</span>
+          <div className="row">
+            {photos.map((src) => (
+              <div key={src} style={{ position: 'relative' }}>
+                <img className="prod-thumb" src={src} alt="" style={{ width: 72, height: 72 }} />
+                <button type="button" aria-label="Retirer la photo" onClick={() => setPhotos((p) => p.filter((x) => x !== src))}
+                  style={{ position: 'absolute', top: -6, right: -6, width: 24, height: 24, borderRadius: '50%', border: 0, background: 'var(--ko)', color: '#fff', cursor: 'pointer' }}>×</button>
+              </div>
+            ))}
+            <label className="btn btn-soft btn-sm" style={{ cursor: 'pointer' }}>
+              + Ajouter<input type="file" accept="image/*" multiple hidden onChange={(e) => upload(e.target.files)} />
+            </label>
+          </div>
+          <small>La première photo est la photo principale. Fond lavande uni, produit centré.</small>
+        </div>
+        <label className="row small" style={{ gap: 8 }}><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} /> Visible en ligne</label>
+        {err && <div className="alert alert-ko">{err}</div>}
+        <button className="btn btn-primary btn-block" disabled={busy}>{busy ? 'Un instant…' : 'Enregistrer'}</button>
+        <button type="button" className="btn btn-ghost btn-block" onClick={onClose}>Annuler</button>
+      </form>
+    </Modal>
+  );
+}

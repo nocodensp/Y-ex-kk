@@ -1,0 +1,65 @@
+import { createClient } from '@supabase/supabase-js';
+
+const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+
+export const isConfigured = Boolean(url && key && !url.includes('xxxx'));
+
+export const supabase = createClient(url || 'http://localhost', key || 'missing', {
+  auth: { persistSession: true, autoRefreshToken: true },
+});
+
+export type Role = 'admin' | 'agent' | 'livreur';
+export type OrderStatus = 'nouvelle' | 'a_rappeler' | 'confirmee' | 'en_route' | 'livree' | 'annulee' | 'echec';
+
+export interface Zone { id: string; name: string; delivery_fee: number; sort_order: number; active: boolean }
+
+export interface Product {
+  id: string; slug: string; name: string; description: string;
+  price: number; old_price: number | null; stock: number; reserved: number;
+  low_stock_alert: number; photos: string[]; flash_ends_at: string | null; active: boolean;
+  created_at: string;
+}
+
+export interface Order {
+  id: string; ref: string; product_id: string; product_name: string; quantity: number;
+  unit_price: number; delivery_fee: number; total: number;
+  customer_name: string; customer_phone: string; zone_id: string | null; zone_label: string;
+  landmark: string; message: string; source: string; status: OrderStatus;
+  call_attempts: number; next_call_at: string; cancel_reason: string | null; failure_reason: string | null;
+  payment_method: string | null; agent_id: string | null; driver_id: string | null;
+  confirmed_at: string | null; delivered_at: string | null; created_at: string; updated_at: string;
+}
+
+export interface Profile {
+  id: string; full_name: string; phone: string | null; role: Role; zone_ids: string[]; active: boolean;
+}
+
+/** Messages d'erreur lisibles pour les codes levés par les fonctions SQL. */
+const ERRORS: Record<string, string> = {
+  TELEPHONE_INVALIDE: 'Ce numéro ne semble pas valide. Écris un numéro sénégalais : 77 123 45 67.',
+  NOM_MANQUANT: 'Écris ton prénom et ton nom.',
+  QUANTITE_INVALIDE: 'Choisis une quantité entre 1 et 20.',
+  PRODUIT_INDISPONIBLE: "Ce produit n'est plus disponible.",
+  VENTE_TERMINEE: 'Trop tard, cette vente flash est terminée. Yéex ñàkk !',
+  STOCK_INSUFFISANT: "Il n'en reste pas assez en stock pour cette quantité.",
+  TROP_DE_COMMANDES: "Tu as déjà passé plusieurs commandes aujourd'hui. On t'appelle très vite.",
+  ZONE_INVALIDE: 'Choisis ton quartier dans la liste.',
+  ZONE_MANQUANTE: 'Indique ton quartier.',
+  ACCES_REFUSE: "Tu n'as pas accès à cette action.",
+  STATUT_INCOMPATIBLE: "Cette commande a déjà été traitée par quelqu'un d'autre. Actualise la liste.",
+  MOTIF_REQUIS: 'Choisis un motif.',
+  PAIEMENT_REQUIS: 'Indique le mode de paiement.',
+  INVITATION_INVALIDE: 'Cette invitation a expiré ou a déjà été utilisée. Demande un nouveau lien.',
+  ADMIN_EXISTE_DEJA: 'Un administrateur existe déjà. Demande une invitation.',
+  LIVREUR_INVALIDE: 'Ce livreur est introuvable ou désactivé.',
+};
+
+export function errorMessage(e: unknown): string {
+  const raw = (e as { message?: string })?.message ?? String(e);
+  for (const code of Object.keys(ERRORS)) if (raw.includes(code)) return ERRORS[code];
+  if (/Failed to fetch|NetworkError/i.test(raw)) return 'Pas de connexion internet. Vérifie ta connexion et réessaie.';
+  if (/Invalid login credentials/i.test(raw)) return 'E-mail ou mot de passe incorrect.';
+  if (/already registered/i.test(raw)) return 'Cet e-mail a déjà un compte : connecte-toi.';
+  return 'Une erreur est survenue. Réessaie dans un instant.';
+}
