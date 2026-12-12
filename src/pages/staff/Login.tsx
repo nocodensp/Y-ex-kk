@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router-dom';
 import { supabase, errorMessage } from '../../lib/supabase';
 import { homeForRole, useAuth } from '../../lib/auth';
+import { PasswordInput } from '../../components/ui';
 
 /** Connexion de l'équipe. Si aucun administrateur n'existe encore, propose de créer le premier compte. */
 export default function Login() {
@@ -71,8 +72,7 @@ export default function Login() {
               <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
             </label>
             <label className="field"><span>Mot de passe</span>
-              <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8}
-                autoComplete={mode === 'setup' ? 'new-password' : 'current-password'} />
+              <PasswordInput value={password} onChange={setPassword} autoComplete={mode === 'setup' ? 'new-password' : 'current-password'} />
               {mode === 'setup' && <small>8 caractères minimum.</small>}
             </label>
             {error && <div className="alert alert-ko" role="alert">{error}</div>}

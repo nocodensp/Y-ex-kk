@@ -86,6 +86,26 @@ export function Modal({ children, onClose, label }: { children: ReactNode; onClo
   );
 }
 
+/** Champ mot de passe avec un bouton œil pour afficher ce qu'on a tapé */
+export function PasswordInput({ value, onChange, autoComplete, minLength = 8 }: {
+  value: string; onChange: (v: string) => void; autoComplete: string; minLength?: number;
+}) {
+  const [show, setShow] = useState(false);
+  return (
+    <div style={{ position: 'relative' }}>
+      <input className="input" type={show ? 'text' : 'password'} value={value} onChange={(e) => onChange(e.target.value)}
+        required minLength={minLength} autoComplete={autoComplete} style={{ paddingRight: 52 }} />
+      <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? 'Masquer le mot de passe' : 'Afficher le mot de passe'} aria-pressed={show}
+        style={{ position: 'absolute', right: 4, top: '50%', transform: 'translateY(-50%)', width: 44, height: 40, border: 0, background: 'transparent', color: 'var(--lilas)', cursor: 'pointer', display: 'grid', placeItems: 'center', borderRadius: 8 }}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" />
+          {show && <path d="M3 3l18 18" />}
+        </svg>
+      </button>
+    </div>
+  );
+}
+
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
   return <div className="empty"><b>{title}</b>{children}</div>;
 }

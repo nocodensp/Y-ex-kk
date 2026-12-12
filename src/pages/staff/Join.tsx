@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { supabase, errorMessage } from '../../lib/supabase';
 import { homeForRole, useAuth } from '../../lib/auth';
+import { PasswordInput } from '../../components/ui';
 
 const ROLE: Record<string, string> = { admin: 'administrateur', agent: 'téléconseiller', livreur: 'livreur' };
 
@@ -70,8 +71,7 @@ export default function Join() {
                 <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
               </label>
               <label className="field"><span>{hasAccount ? 'Mot de passe' : 'Choisis un mot de passe'}</span>
-                <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8}
-                  autoComplete={hasAccount ? 'current-password' : 'new-password'} />
+                <PasswordInput value={password} onChange={setPassword} autoComplete={hasAccount ? 'current-password' : 'new-password'} />
               </label>
               <label className="row small" style={{ gap: 8 }}>
                 <input type="checkbox" checked={hasAccount} onChange={(e) => setHasAccount(e.target.checked)} /> J'ai déjà un compte
