@@ -11,6 +11,7 @@ export function StaffLayout({ need, children }: { need: Perm; children: ReactNod
   const loc = useLocation();
   const [perm, setPerm] = useState<string>(typeof Notification === 'undefined' ? 'unsupported' : Notification.permission);
 
+  const [hideBanner, setHideBanner] = useState(() => { try { return localStorage.getItem('yn-hide-notif') === '1'; } catch { return false; } });
   useEffect(() => { if (perm === 'default') askNotificationPermission().then(setPerm); }, [perm]);
 
   if (loading) return <div className="empty">Chargement…</div>;
@@ -35,8 +36,11 @@ export function StaffLayout({ need, children }: { need: Perm; children: ReactNod
           {links.map((l) => <NavLink key={l.path} to={l.path} end>{l.nav}</NavLink>)}
         </div></nav>
       )}
-      {perm === 'denied' && (
-        <div className="banner">Les notifications sont bloquées : tu entendras le son tant que l'application est ouverte. Autorise-les dans les réglages du navigateur pour être alerté.</div>
+      {perm === 'denied' && !hideBanner && (
+        <div className="banner" role="status">
+          <span>Notifications bloquées : seul le son t'alerte quand l'application est ouverte. Autorise-les dans les réglages du navigateur.</span>
+          <button onClick={() => { setHideBanner(true); try { localStorage.setItem('yn-hide-notif', '1'); } catch { /* */ } }} aria-label="Masquer ce message">×</button>
+        </div>
       )}
       <main className="wrap page" style={{ flex: 1 }}>{children}</main>
     </div>

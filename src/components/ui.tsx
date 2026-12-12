@@ -70,7 +70,7 @@ export function StockMeter({ available, total }: { available: number; total: num
   );
 }
 
-export function Modal({ children, onClose, label }: { children: ReactNode; onClose: () => void; label: string }) {
+export function Modal({ children, onClose, label, wide = false }: { children: ReactNode; onClose: () => void; label: string; wide?: boolean }) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', k);
@@ -79,7 +79,7 @@ export function Modal({ children, onClose, label }: { children: ReactNode; onClo
   }, [onClose]);
   return (
     <div className="overlay" onClick={onClose}>
-      <div className="modal" role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()}>
+      <div className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()}>
         {children}
       </div>
     </div>

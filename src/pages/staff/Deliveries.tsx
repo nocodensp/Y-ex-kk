@@ -31,7 +31,11 @@ export default function Deliveries() {
           <h1>Mes livraisons</h1>
           <p className="muted small">Regroupées par quartier. Appelle le client en arrivant.</p>
         </div>
-        <span className="pill st-confirmee" style={{ fontSize: 14 }}>{todo.length} à livrer</span>
+      </div>
+      <div className="kpis">
+        <div className="kpi"><span className="l">À livrer</span><span className="v" style={{ color: todo.length ? 'var(--braise)' : undefined }}>{todo.length}</span></div>
+        <div className="kpi"><span className="l">Livrées aujourd'hui</span><span className="v" style={{ color: 'var(--ok)' }}>{done.length}</span></div>
+        <div className="kpi"><span className="l">Encaissé aujourd'hui</span><span className="v" style={{ fontSize: 22 }}>{fcfa(cash)}</span></div>
       </div>
       {error && <div className="alert alert-ko">{error}</div>}
       {loading ? <Spinner /> : todo.length === 0 ? (

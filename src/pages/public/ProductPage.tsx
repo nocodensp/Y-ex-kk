@@ -3,7 +3,8 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { supabase, errorMessage, type Product, type Zone } from '../../lib/supabase';
 import { fcfa, normalizePhone, phone as fmtPhone, waLink } from '../../lib/format';
 import { Countdown, FlashBadge, Icon, Modal, StockMeter } from '../../components/ui';
-import { PublicLayout, SHOP_WHATSAPP } from './PublicLayout';
+import { PublicLayout } from './PublicLayout';
+import { useSettings } from '../../lib/settings';
 import { toEmbed } from '../../lib/video';
 
 const OTHER = '__autre__';
@@ -29,6 +30,7 @@ export default function ProductPage() {
   const [done, setDone] = useState<{ ref: string; total: number } | null>(null);
   const [ended, setEnded] = useState(false);
   const [showVideo, setShowVideo] = useState(false);
+  const settings = useSettings();
 
   useEffect(() => {
     (async () => {
@@ -109,9 +111,9 @@ export default function ProductPage() {
             <span className="ref">Commande {done.ref}</span>
             <p>On t'appelle dans les <b>30 minutes</b> au <b>{fmtPhone(normalizePhone(form.phone) ?? form.phone)}</b> pour confirmer ta commande.</p>
             <p className="muted">Rien à payer maintenant. Tu paies <b>{fcfa(done.total)}</b> au livreur, en espèces, Wave ou Orange Money.</p>
-            <a className="btn btn-ok btn-block" href={waLink(SHOP_WHATSAPP, `Bonjour Yéex Ñàkk, je viens de passer la commande ${done.ref} (${product.name}).`)} target="_blank" rel="noreferrer">
+            {settings.whatsapp && <a className="btn btn-ok btn-block" href={waLink(settings.whatsapp, `Bonjour Yéex Ñàkk, je viens de passer la commande ${done.ref} (${product.name}).`)} target="_blank" rel="noreferrer">
               <Icon name="wa" /> Écrire sur WhatsApp
-            </a>
+            </a>}
             <Link className="btn btn-ghost btn-block" to="/">Voir les autres offres</Link>
           </div>
         </div>

@@ -49,20 +49,20 @@ export default function Orders() {
       </div>
       {loading ? <Spinner /> : list.length === 0 ? <div className="card"><Empty title="Aucune commande" /></div> : (
         <div className="tablewrap">
-          <table className="t">
+          <table className="t rt">
             <thead><tr><th>Réf.</th><th>Client</th><th>Produit</th><th>Total</th><th>Zone</th><th>Statut</th><th>Livreur</th><th>Source</th><th>Date</th></tr></thead>
             <tbody>
               {list.map((o) => (
                 <tr key={o.id} className="click" onClick={() => setOpen(o)}>
-                  <td className="tab">{o.ref}</td>
-                  <td><b style={{ fontWeight: 600 }}>{o.customer_name}</b><div className="muted small tab">{fmtPhone(o.customer_phone)}</div></td>
-                  <td>{o.product_name} × {o.quantity}</td>
-                  <td className="tab" style={{ whiteSpace: 'nowrap' }}>{fcfa(o.total)}</td>
-                  <td>{o.zone_label}</td>
-                  <td><StatusPill status={o.status} /></td>
-                  <td>{o.driver_id ? name(o.driver_id) : <span className="muted">—</span>}</td>
-                  <td>{SOURCE_LABEL[o.source] ?? o.source}</td>
-                  <td className="tab small" style={{ whiteSpace: 'nowrap' }}>{new Date(o.created_at).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</td>
+                  <td data-label="Réf." className="tab">{o.ref}</td>
+                  <td data-label="Client" className="head"><b style={{ fontWeight: 600 }}>{o.customer_name}</b><div className="muted small tab">{fmtPhone(o.customer_phone)}</div></td>
+                  <td data-label="Produit">{o.product_name} × {o.quantity}</td>
+                  <td data-label="Total" className="tab" style={{ whiteSpace: 'nowrap' }}>{fcfa(o.total)}</td>
+                  <td data-label="Zone">{o.zone_label}</td>
+                  <td data-label="Statut"><StatusPill status={o.status} /></td>
+                  <td data-label="Livreur">{o.driver_id ? name(o.driver_id) : <span className="muted">—</span>}</td>
+                  <td data-label="Source">{SOURCE_LABEL[o.source] ?? o.source}</td>
+                  <td data-label="Date" className="tab small" style={{ whiteSpace: 'nowrap' }}>{new Date(o.created_at).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</td>
                 </tr>
               ))}
             </tbody>
@@ -92,7 +92,7 @@ function OrderDetail({ o, team, onClose, onChange }: { o: Order; team: Profile[]
   }
 
   return (
-    <Modal label={`Commande ${o.ref}`} onClose={onClose}>
+    <Modal label={`Commande ${o.ref}`} onClose={onClose} wide>
       <div className="row" style={{ justifyContent: 'space-between' }}><h2>{o.ref}</h2><StatusPill status={o.status} /></div>
       <div className="sum tab">
         <div><span>Client</span><b>{o.customer_name}</b></div>

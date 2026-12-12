@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { supabase, errorMessage, type Order, type Zone } from '../../lib/supabase';
 import { useOrders } from '../../lib/useOrders';
-import { fcfa, minutesSince, phone as fmtPhone, telLink, timeAgo, waLink } from '../../lib/format';
+import { fcfa, minutesSince, phone as fmtPhone, startOfToday, telLink, timeAgo, waLink } from '../../lib/format';
+import { useAuth } from '../../lib/auth';
 import { Empty, Icon, Modal, Spinner, StatusPill } from '../../components/ui';
 
 const CANCEL_REASONS = ['A changé d\'avis', 'Trop cher', 'Commande en double', 'Faux numéro', 'Ne livre pas dans sa zone', 'Autre'];
@@ -17,6 +18,20 @@ export default function Calls() {
   const [zones, setZones] = useState<Zone[]>([]);
   useEffect(() => { supabase.from('zones').select('*').eq('active', true).order('sort_order').then(({ data }) => setZones((data ?? []) as Zone[])); }, []);
 
+  const { profile } = useAuth();
+  const [mine, setMine] = useState({ confirmed: 0, cancelled: 0 });
+  useEffect(() => {
+    if (!profile) return;
+    supabase.from('orders').select('status,confirmed_at').eq('agent_id', profile.id).gte('updated_at', startOfToday())
+      .then(({ data }) => {
+        const rows = (data ?? []) as Pick<Order, 'status' | 'confirmed_at'>[];
+        setMine({
+          confirmed: rows.filter((r) => r.confirmed_at && r.confirmed_at >= startOfToday()).length,
+          cancelled: rows.filter((r) => r.status === 'annulee').length,
+        });
+      });
+  }, [profile, orders]);
+
   const now = Date.now() + tick * 0;
   const due = orders.filter((o) => new Date(o.next_call_at).getTime() <= now);
   const later = orders.filter((o) => new Date(o.next_call_at).getTime() > now);
@@ -28,7 +43,12 @@ export default function Calls() {
           <h1>À appeler</h1>
           <p className="muted small">La plus ancienne en haut. Appelle, puis choisis le résultat de l'appel.</p>
         </div>
-        <span className="pill st-nouvelle" style={{ fontSize: 14 }}>{due.length} maintenant</span>
+      </div>
+      <div className="kpis">
+        <div className="kpi"><span className="l">À appeler maintenant</span><span className="v" style={{ color: due.length ? 'var(--braise)' : undefined }}>{due.length}</span></div>
+        <div className="kpi"><span className="l">Plus tard</span><span className="v">{later.length}</span></div>
+        <div className="kpi"><span className="l">Confirmées par toi aujourd'hui</span><span className="v" style={{ color: 'var(--ok)' }}>{mine.confirmed}</span></div>
+        <div className="kpi"><span className="l">Annulées par toi</span><span className="v">{mine.cancelled}</span></div>
       </div>
       {error && <div className="alert alert-ko">{error}</div>}
       {loading ? <Spinner /> : due.length === 0 ? (

@@ -33,25 +33,25 @@ export default function Products() {
         <div className="card"><Empty title="Aucun produit">Ajoute ton premier produit pour obtenir son lien de commande.</Empty></div>
       ) : (
         <div className="tablewrap">
-          <table className="t">
+          <table className="t rt">
             <thead><tr><th>Produit</th><th>Prix</th><th>Stock</th><th>Réservé</th><th>Disponible</th><th>État</th><th></th></tr></thead>
             <tbody>
               {list.map((p) => {
                 const avail = p.stock - p.reserved;
                 return (
                   <tr key={p.id}>
-                    <td><div className="row" style={{ flexWrap: 'nowrap' }}>
+                    <td className="head"><div className="row" style={{ flexWrap: 'nowrap' }}>
                       {p.photos[0] ? <img className="prod-thumb" src={p.photos[0]} alt="" /> : <span className="prod-thumb" />}
                       <span><b style={{ fontWeight: 600 }}>{p.name}</b><div className="muted small">/p/{p.slug}</div></span>
                     </div></td>
-                    <td className="tab" style={{ whiteSpace: 'nowrap' }}>{fcfa(p.price)}</td>
-                    <td className="tab">{p.stock}</td>
-                    <td className="tab">{p.reserved}</td>
-                    <td className="tab"><b style={{ color: avail <= p.low_stock_alert ? 'var(--ko)' : 'var(--ok)' }}>{avail}</b></td>
-                    <td>{!p.active ? <span className="pill st-annulee">Masqué</span>
+                    <td data-label="Prix" className="tab" style={{ whiteSpace: 'nowrap' }}>{fcfa(p.price)}</td>
+                    <td data-label="Stock" className="tab">{p.stock}</td>
+                    <td data-label="Réservé" className="tab">{p.reserved}</td>
+                    <td data-label="Disponible" className="tab"><b style={{ color: avail <= p.low_stock_alert ? 'var(--ko)' : 'var(--ok)' }}>{avail}</b></td>
+                    <td data-label="État">{!p.active ? <span className="pill st-annulee">Masqué</span>
                       : p.flash_ends_at && new Date(p.flash_ends_at) < new Date() ? <span className="pill st-echec">Vente terminée</span>
                       : avail <= 0 ? <span className="pill st-echec">Épuisé</span> : <span className="pill st-livree">En ligne</span>}</td>
-                    <td><div className="row" style={{ flexWrap: 'nowrap' }}>
+                    <td className="acts"><div className="row" style={{ flexWrap: 'nowrap' }}>
                       <button className="btn btn-soft btn-sm" onClick={() => setShare(p)}><Icon name="copy" size={16} /> Lien</button>
                       <button className="btn btn-ghost btn-sm" onClick={() => setEdit(p)}>Modifier</button>
                     </div></td>
@@ -166,7 +166,7 @@ function Editor({ product, categories, onClose, onSaved }: { product: Product | 
   }
 
   return (
-    <Modal label={product ? 'Modifier le produit' : 'Nouveau produit'} onClose={onClose}>
+    <Modal label={product ? 'Modifier le produit' : 'Nouveau produit'} onClose={onClose} wide>
       <form className="stack" onSubmit={save}>
         <h2>{product ? 'Modifier le produit' : 'Nouveau produit'}</h2>
         <label className="field"><span>Nom du produit</span>

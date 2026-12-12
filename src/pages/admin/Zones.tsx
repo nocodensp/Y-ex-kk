@@ -25,16 +25,16 @@ export default function Zones() {
     <>
       <div className="page-head"><div><h1>Zones de livraison</h1><p className="muted small">Les clients choisissent leur quartier dans cette liste ; les frais s'ajoutent automatiquement.</p></div></div>
       <div className="tablewrap">
-        <table className="t">
+        <table className="t rt">
           <thead><tr><th>Quartier</th><th>Frais de livraison</th><th>Visible</th></tr></thead>
           <tbody>
             {zones.map((z) => (
               <tr key={z.id}>
-                <td>{z.name}</td>
-                <td><input className="input tab" style={{ minHeight: 38, maxWidth: 140 }} inputMode="numeric" defaultValue={z.delivery_fee}
+                <td className="head">{z.name}</td>
+                <td data-label="Frais"><input className="input tab" style={{ minHeight: 38, maxWidth: 140 }} inputMode="numeric" defaultValue={z.delivery_fee}
                   onBlur={(e) => { const v = Number(e.target.value.replace(/\D/g, '') || 0); if (v !== z.delivery_fee) update(z, { delivery_fee: v }); }} />
                   <span className="muted small"> {fcfa(z.delivery_fee)}</span></td>
-                <td><input type="checkbox" checked={z.active} onChange={(e) => update(z, { active: e.target.checked })} aria-label={`Afficher ${z.name}`} /></td>
+                <td data-label="Visible"><input type="checkbox" checked={z.active} onChange={(e) => update(z, { active: e.target.checked })} aria-label={`Afficher ${z.name}`} /></td>
               </tr>
             ))}
           </tbody>

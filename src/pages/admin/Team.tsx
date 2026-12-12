@@ -1,70 +1,239 @@
-import { useEffect, useState } from 'react';
-import { supabase, errorMessage, type Profile, type Role, type Zone } from '../../lib/supabase';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { supabase, errorMessage, type Order, type Profile, type Role, type Zone } from '../../lib/supabase';
 import { useAuth } from '../../lib/auth';
 import { PERMS, ROLE_LABEL, ROLE_PRESET, type Perm } from '../../lib/perms';
-import { phone as fmtPhone, waLink } from '../../lib/format';
+import { fcfa, normalizePhone, phone as fmtPhone, startOfToday, waLink } from '../../lib/format';
+import { loadSettings, useSettings } from '../../lib/settings';
 import { Icon, Modal } from '../../components/ui';
 
+interface Invitation {
+  token: string; role: Role; full_name: string; permissions: string[]; zone_ids: string[];
+  created_at: string; expires_at: string; used_at: string | null; used_by: string | null;
+}
+
+type Tab = 'membres' | 'invitations' | 'boutique' | 'guide';
+const TABS: { k: Tab; l: string }[] = [
+  { k: 'membres', l: 'Membres' }, { k: 'invitations', l: 'Invitations' },
+  { k: 'boutique', l: 'Boutique' }, { k: 'guide', l: 'Comment inviter' },
+];
+
+const inviteUrl = (token: string) => `${location.origin}/rejoindre/${token}`;
+
+/** Espace de travail : l'équipe, ses droits, les invitations et les réglages de la boutique */
 export default function Team() {
   const { profile: me } = useAuth();
+  const [tab, setTab] = useState<Tab>('membres');
   const [team, setTeam] = useState<Profile[]>([]);
   const [zones, setZones] = useState<Zone[]>([]);
+  const [invites, setInvites] = useState<Invitation[]>([]);
+  const [today, setToday] = useState<Order[]>([]);
   const [inviting, setInviting] = useState(false);
   const [editing, setEditing] = useState<Profile | null>(null);
-  const load = () => supabase.from('profiles').select('*').order('created_at').then(({ data }) => setTeam((data ?? []) as Profile[]));
+
+  const loadTeam = () => supabase.from('profiles').select('*').order('created_at').then(({ data }) => setTeam((data ?? []) as Profile[]));
+  const loadInvites = () => supabase.from('invitations').select('*').order('created_at', { ascending: false }).limit(100)
+    .then(({ data }) => setInvites((data ?? []) as Invitation[]));
   useEffect(() => {
-    load();
+    loadTeam(); loadInvites();
     supabase.from('zones').select('*').order('sort_order').then(({ data }) => setZones((data ?? []) as Zone[]));
+    supabase.from('orders').select('*').gte('updated_at', startOfToday()).then(({ data }) => setToday((data ?? []) as Order[]));
   }, []);
+
   const zoneNames = (ids: string[]) => ids.map((id) => zones.find((z) => z.id === id)?.name).filter(Boolean).join(', ');
-  const owner = team.filter((p) => p.is_owner);
+  const nameOf = (id: string | null) => team.find((p) => p.id === id)?.full_name ?? '—';
+  const owner = team.find((p) => p.is_owner);
   const others = team.filter((p) => !p.is_owner);
+  const pending = invites.filter((i) => !i.used_at && new Date(i.expires_at) > new Date());
+  const activity = useMemo(() => {
+    const m = new Map<string, { confirmed: number; delivered: number; cash: number }>();
+    const get = (id: string) => { if (!m.has(id)) m.set(id, { confirmed: 0, delivered: 0, cash: 0 }); return m.get(id)!; };
+    today.forEach((o) => {
+      if (o.agent_id && o.confirmed_at && o.confirmed_at >= startOfToday()) get(o.agent_id).confirmed++;
+      if (o.driver_id && o.status === 'livree' && o.delivered_at && o.delivered_at >= startOfToday()) { const a = get(o.driver_id); a.delivered++; a.cash += o.total; }
+    });
+    return m;
+  }, [today]);
 
   return (
     <>
       <div className="page-head">
-        <div><h1>Équipe</h1><p className="muted small">Choisis pour chaque membre ce qu'il voit et ce qu'il peut faire.</p></div>
+        <div>
+          <h1>Espace de travail</h1>
+          <p className="muted small">{others.filter((p) => p.active).length + 1} membre{others.length ? 's' : ''} actif{others.length ? 's' : ''} · {pending.length} invitation{pending.length > 1 ? 's' : ''} en attente</p>
+        </div>
         <button className="btn btn-buy btn-sm" onClick={() => setInviting(true)}><Icon name="plus" /> Inviter quelqu'un</button>
       </div>
 
-      {owner.map((p) => (
-        <div key={p.id} className="card row" style={{ justifyContent: 'space-between', border: '2px solid var(--violet)' }}>
-          <div className="row" style={{ gap: 12 }}>
-            <span className="icon-btn" style={{ background: 'var(--violet)', color: '#fff', cursor: 'default' }}><Icon name="shield" /></span>
-            <div>
-              <b style={{ fontFamily: 'var(--display)', color: 'var(--violet)' }}>{p.full_name}</b>{p.id === me?.id && <span className="muted small"> (toi)</span>}
-              <div className="small muted">Administrateur principal · tous les droits · ne peut être ni supprimé, ni désactivé, ni limité</div>
-            </div>
-          </div>
-          <span className="pill st-confirmee">Protégé</span>
-        </div>
-      ))}
+      <div className="segmented" role="tablist">
+        {TABS.map((t) => (
+          <button key={t.k} role="tab" aria-selected={tab === t.k} className={tab === t.k ? 'on' : ''} onClick={() => setTab(t.k)}>
+            {t.l}{t.k === 'invitations' && pending.length > 0 && <span className="count">{pending.length}</span>}
+          </button>
+        ))}
+      </div>
 
-      {others.length === 0 ? (
-        <div className="card empty"><b>Pas encore de membre</b>Invite un téléconseiller ou un livreur pour commencer.</div>
-      ) : (
-        <div className="tablewrap">
-          <table className="t">
-            <thead><tr><th>Nom</th><th>Rôle</th><th>Droits</th><th>Zones</th><th>Accès</th><th></th></tr></thead>
-            <tbody>
-              {others.map((p) => (
-                <tr key={p.id}>
-                  <td><b style={{ fontWeight: 600 }}>{p.full_name || '—'}</b>{p.id === me?.id && <span className="muted small"> (toi)</span>}<div className="muted small tab">{p.phone ? fmtPhone(p.phone) : ''}</div></td>
-                  <td>{ROLE_LABEL[p.role]}</td>
-                  <td className="small">{PERMS.filter((x) => p.permissions.includes(x.key)).map((x) => x.label).join(' · ') || <span style={{ color: 'var(--ko)' }}>Aucun</span>}</td>
-                  <td className="small">{p.permissions.includes('livraison') ? (zoneNames(p.zone_ids) || <span style={{ color: 'var(--ko)' }}>Aucune zone</span>) : '—'}</td>
-                  <td>{p.active ? <span className="pill st-livree">Actif</span> : <span className="pill st-annulee">Retiré</span>}</td>
-                  <td><button className="btn btn-ghost btn-sm" onClick={() => setEditing(p)}>Modifier</button></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {tab === 'membres' && (
+        <div className="cards">
+          {owner && (
+            <article className="member owner">
+              <div className="mtop">
+                <span className="avatar">{owner.full_name.slice(0, 1).toUpperCase()}</span>
+                <div className="mid">
+                  <b>{owner.full_name}{owner.id === me?.id && <span className="muted small"> (toi)</span>}</b>
+                  <span className="small muted">Administrateur principal</span>
+                </div>
+                <span className="pill st-confirmee"><Icon name="shield" size={14} /> Protégé</span>
+              </div>
+              <p className="small muted">Tous les droits. Ce compte ne peut être ni supprimé, ni désactivé, ni limité.</p>
+            </article>
+          )}
+          {others.map((p) => {
+            const a = activity.get(p.id);
+            return (
+              <article key={p.id} className={`member ${p.active ? '' : 'off'}`}>
+                <div className="mtop">
+                  <span className="avatar">{(p.full_name || '?').slice(0, 1).toUpperCase()}</span>
+                  <div className="mid">
+                    <b>{p.full_name || '—'}{p.id === me?.id && <span className="muted small"> (toi)</span>}</b>
+                    <span className="small muted">{ROLE_LABEL[p.role]}{p.phone ? ` · ${fmtPhone(p.phone)}` : ''}</span>
+                  </div>
+                  {p.active ? <span className="pill st-livree">Actif</span> : <span className="pill st-annulee">Retiré</span>}
+                </div>
+                <div className="chips">
+                  {PERMS.filter((x) => p.permissions.includes(x.key)).map((x) => <span key={x.key}>{x.label}</span>)}
+                  {p.permissions.length === 0 && <span className="bad">Aucun droit</span>}
+                </div>
+                {p.permissions.includes('livraison') && (
+                  <p className="small"><span className="muted">Zones : </span>{zoneNames(p.zone_ids) || <span style={{ color: 'var(--ko)' }}>aucune (livraisons attribuées à la main)</span>}</p>
+                )}
+                {a && (
+                  <p className="small today">Aujourd'hui : {a.confirmed > 0 && <b>{a.confirmed} confirmée{a.confirmed > 1 ? 's' : ''}</b>}
+                    {a.delivered > 0 && <b>{a.delivered} livrée{a.delivered > 1 ? 's' : ''} · {fcfa(a.cash)}</b>}</p>
+                )}
+                <div className="row">
+                  <button className="btn btn-ghost btn-sm" onClick={() => setEditing(p)}>Modifier les droits</button>
+                  {p.phone && <a className="btn btn-soft btn-sm" href={waLink(p.phone)} target="_blank" rel="noreferrer"><Icon name="wa" size={16} /> WhatsApp</a>}
+                </div>
+              </article>
+            );
+          })}
+          {others.length === 0 && (
+            <article className="member" style={{ justifyItems: 'start' }}>
+              <b style={{ fontFamily: 'var(--display)', color: 'var(--violet)' }}>Pas encore de membre</b>
+              <p className="small muted">Invite un téléconseiller ou un livreur pour commencer.</p>
+              <button className="btn btn-primary btn-sm" onClick={() => setInviting(true)}>Inviter quelqu'un</button>
+            </article>
+          )}
         </div>
       )}
-      <p className="small muted">Un livreur reçoit automatiquement les commandes confirmées de ses zones. Sans zone, ses livraisons s'attribuent depuis « Commandes ».</p>
-      {inviting && <Invite zones={zones} isOwner={Boolean(me?.is_owner)} onClose={() => setInviting(false)} />}
-      {editing && <EditMember p={editing} zones={zones} isOwner={Boolean(me?.is_owner)} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
+
+      {tab === 'invitations' && (
+        <InvitationsList invites={invites} nameOf={nameOf} onChange={loadInvites} onNew={() => setInviting(true)} />
+      )}
+
+      {tab === 'boutique' && <ShopSettings />}
+
+      {tab === 'guide' && (
+        <div className="card stack guide">
+          <h2 style={{ fontSize: 20 }}>Inviter un collaborateur en 4 étapes</h2>
+          <ol>
+            <li><b>Clique sur « Inviter quelqu'un ».</b> Écris son nom et choisis son rôle : Téléconseiller, Livreur ou Administrateur.</li>
+            <li><b>Ajuste ses droits.</b> Coche ce qu'il peut voir et faire. Pour un livreur, choisis ses quartiers : il recevra automatiquement les commandes confirmées de ces zones.</li>
+            <li><b>Envoie le lien par WhatsApp.</b> Il est valable 7 jours et ne sert qu'une seule fois. Tu le retrouves dans l'onglet « Invitations ».</li>
+            <li><b>La personne ouvre le lien sur son téléphone,</b> écrit son nom, son e-mail et un mot de passe, puis ajoute l'application à son écran d'accueil et autorise les notifications.</li>
+          </ol>
+          <div className="alert alert-warn">Pour retirer quelqu'un : « Modifier les droits » puis décoche « Accès actif ». Son historique est conservé. Ton compte d'administrateur principal, lui, ne peut jamais être retiré.</div>
+          <h3 style={{ fontSize: 16 }}>Les droits disponibles</h3>
+          <div className="cards">
+            {PERMS.map((x) => <div key={x.key} className="member"><b style={{ color: 'var(--violet)' }}>{x.label}</b><span className="small muted">{x.help}</span></div>)}
+          </div>
+        </div>
+      )}
+
+      {inviting && <Invite zones={zones} isOwner={Boolean(me?.is_owner)} onClose={() => { setInviting(false); loadInvites(); }} />}
+      {editing && <EditMember p={editing} zones={zones} isOwner={Boolean(me?.is_owner)} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); loadTeam(); }} />}
     </>
+  );
+}
+
+function InvitationsList({ invites, nameOf, onChange, onNew }: { invites: Invitation[]; nameOf: (id: string | null) => string; onChange: () => void; onNew: () => void }) {
+  const [copied, setCopied] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const now = new Date();
+  async function revoke(token: string) {
+    const { error } = await supabase.from('invitations').delete().eq('token', token);
+    if (error) setErr(errorMessage(error)); else onChange();
+  }
+  if (invites.length === 0) {
+    return <div className="card empty"><b>Aucune invitation</b><button className="btn btn-primary btn-sm" onClick={onNew}>Inviter quelqu'un</button></div>;
+  }
+  return (
+    <div className="cards">
+      {err && <div className="alert alert-ko">{err}</div>}
+      {invites.map((i) => {
+        const used = Boolean(i.used_at);
+        const expired = !used && new Date(i.expires_at) < now;
+        return (
+          <article key={i.token} className={`member ${used || expired ? 'off' : ''}`}>
+            <div className="mtop">
+              <div className="mid">
+                <b>{i.full_name || 'Sans nom'}</b>
+                <span className="small muted">{ROLE_LABEL[i.role]} · créée le {new Date(i.created_at).toLocaleDateString('fr-FR')}</span>
+              </div>
+              {used ? <span className="pill st-livree">Acceptée</span> : expired ? <span className="pill st-annulee">Expirée</span> : <span className="pill st-nouvelle">En attente</span>}
+            </div>
+            <div className="chips">{PERMS.filter((x) => i.permissions.includes(x.key)).map((x) => <span key={x.key}>{x.label}</span>)}</div>
+            {used && <p className="small muted">Utilisée par {nameOf(i.used_by)} le {new Date(i.used_at!).toLocaleDateString('fr-FR')}</p>}
+            {!used && !expired && (
+              <>
+                <p className="small muted">Expire le {new Date(i.expires_at).toLocaleDateString('fr-FR')}</p>
+                <div className="row">
+                  <button className="btn btn-soft btn-sm" onClick={async () => { try { await navigator.clipboard.writeText(inviteUrl(i.token)); setCopied(i.token); } catch { /* */ } }}><Icon name="copy" size={16} /> {copied === i.token ? 'Copié' : 'Copier le lien'}</button>
+                  <a className="btn btn-ok btn-sm" href={`https://wa.me/?text=${encodeURIComponent(`Bienvenue dans l'équipe Yéex Ñàkk ! Crée ton accès ici : ${inviteUrl(i.token)}`)}`} target="_blank" rel="noreferrer"><Icon name="wa" size={16} /> WhatsApp</a>
+                  <button className="btn btn-ko btn-sm" onClick={() => revoke(i.token)}>Annuler l'invitation</button>
+                </div>
+              </>
+            )}
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
+function ShopSettings() {
+  const s = useSettings();
+  const [name, setName] = useState(s.shop_name);
+  const [wa, setWa] = useState(s.whatsapp ?? '');
+  const [hours, setHours] = useState(s.call_hours);
+  const [promise, setPromise] = useState(s.delivery_promise);
+  const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
+  useEffect(() => { setName(s.shop_name); setWa(s.whatsapp ?? ''); setHours(s.call_hours); setPromise(s.delivery_promise); }, [s]);
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    setMsg(null);
+    const w = wa.trim() ? normalizePhone(wa) : null;
+    if (wa.trim() && !w) { setMsg({ ok: false, t: 'Numéro WhatsApp sénégalais attendu : 77 123 45 67.' }); return; }
+    const { error } = await supabase.from('settings').update({ shop_name: name.trim(), whatsapp: w, call_hours: hours.trim(), delivery_promise: promise.trim() }).eq('id', 1);
+    if (error) { setMsg({ ok: false, t: errorMessage(error) }); return; }
+    await loadSettings(true);
+    setMsg({ ok: true, t: 'Enregistré. La boutique affiche déjà ces informations.' });
+  }
+
+  return (
+    <form className="card stack" onSubmit={save} style={{ maxWidth: 640 }}>
+      <h2 style={{ fontSize: 20 }}>Informations de la boutique</h2>
+      <label className="field"><span>Nom de la boutique</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></label>
+      <label className="field"><span>Numéro WhatsApp de la boutique</span>
+        <input className="input" value={wa} onChange={(e) => setWa(e.target.value)} inputMode="tel" placeholder="77 123 45 67" />
+        <small>Affiché sur la boutique et après chaque commande pour que le client t'écrive.</small>
+      </label>
+      <label className="field"><span>Horaires d'appel</span><input className="input" value={hours} onChange={(e) => setHours(e.target.value)} /></label>
+      <label className="field"><span>Promesse de livraison</span><input className="input" value={promise} onChange={(e) => setPromise(e.target.value)} /></label>
+      {msg && <div className={`alert ${msg.ok ? 'alert-ok' : 'alert-ko'}`}>{msg.t}</div>}
+      <button className="btn btn-primary">Enregistrer</button>
+    </form>
   );
 }
 
@@ -94,15 +263,15 @@ function RightsEditor({ role, setRole, perms, setPerms, isOwner }: {
         <small>Le rôle coche les droits habituels. Ajuste-les ensuite si besoin.</small>
       </div>
       <div className="field"><span>Ce qu'il peut voir et faire</span>
-        <div className="stack" style={{ gap: 8 }}>
+        <div className="rights">
           {PERMS.map((x) => {
             const locked = x.key === 'equipe' && !isOwner;
             const on = perms.includes(x.key);
             return (
-              <label key={x.key} className="row" style={{ alignItems: 'flex-start', gap: 10, padding: '10px 12px', borderRadius: 10, background: on ? 'var(--lavande)' : '#fff', border: '1.5px solid var(--ligne)', opacity: locked ? .55 : 1, cursor: locked ? 'not-allowed' : 'pointer', flexWrap: 'nowrap' }}>
-                <input type="checkbox" checked={on} disabled={locked} style={{ marginTop: 3, width: 18, height: 18 }}
+              <label key={x.key} className={`right ${on ? 'on' : ''} ${locked ? 'locked' : ''}`}>
+                <input type="checkbox" checked={on} disabled={locked}
                   onChange={(e) => setPerms(e.target.checked ? [...perms, x.key] : perms.filter((k) => k !== x.key))} />
-                <span><b style={{ fontWeight: 600 }}>{x.label}</b><br /><span className="small muted">{x.help}</span></span>
+                <span><b>{x.label}</b><br /><span className="small muted">{x.help}</span></span>
               </label>
             );
           })}
@@ -127,11 +296,11 @@ function Invite({ zones, isOwner, onClose }: { zones: Zone[]; isOwner: boolean; 
     const { data, error } = await supabase.from('invitations')
       .insert({ role, full_name: name.trim(), permissions: perms, zone_ids: perms.includes('livraison') ? zoneIds : [] }).select('token').single();
     if (error) { setErr(errorMessage(error)); return; }
-    setLink(`${location.origin}/rejoindre/${data.token}`);
+    setLink(inviteUrl(data.token));
   }
 
   return (
-    <Modal label="Inviter un membre" onClose={onClose}>
+    <Modal label="Inviter un membre" onClose={onClose} wide>
       <h2>Inviter quelqu'un</h2>
       {!link ? (
         <>
@@ -168,12 +337,11 @@ function EditMember({ p, zones, isOwner, onClose, onSaved }: { p: Profile; zones
     if (error) setErr(errorMessage(error)); else onSaved();
   }
   return (
-    <Modal label="Modifier le membre" onClose={onClose}>
+    <Modal label="Modifier le membre" onClose={onClose} wide>
       <h2>{p.full_name}</h2>
-      {p.phone && <a className="btn btn-soft" href={waLink(p.phone)} target="_blank" rel="noreferrer"><Icon name="wa" /> {fmtPhone(p.phone)}</a>}
       <RightsEditor role={role} setRole={setRole} perms={perms} setPerms={setPerms} isOwner={isOwner} />
       {perms.includes('livraison') && <div className="field"><span>Zones</span><ZonePicker zones={zones} value={zoneIds} onChange={setZoneIds} /></div>}
-      <label className="row small" style={{ gap: 8 }}><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} /> Accès actif (décocher pour retirer ce membre de la plateforme)</label>
+      <label className="row small" style={{ gap: 8, flexWrap: 'nowrap', alignItems: 'flex-start' }}><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} style={{ marginTop: 3 }} /> Accès actif (décocher pour retirer ce membre de la plateforme)</label>
       {err && <div className="alert alert-ko">{err}</div>}
       <button className="btn btn-primary btn-block" onClick={save}>Enregistrer</button>
       <button className="btn btn-ghost btn-block" onClick={onClose}>Annuler</button>
