@@ -34,6 +34,10 @@ create table public.products (
   slug text not null unique check (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
   name text not null check (length(name) between 2 and 120),
   description text not null default '',
+  usage_notes text not null default '',
+  category text not null default 'Divers' check (length(category) between 2 and 40),
+  -- lien d'une vidéo déjà publiée (Facebook, YouTube, TikTok, Instagram) : aucune vidéo n'est stockée ici
+  video_url text check (video_url is null or video_url ~* '^https://'),
   price integer not null check (price >= 0),
   old_price integer check (old_price is null or old_price >= 0),
   stock integer not null default 0 check (stock >= 0),

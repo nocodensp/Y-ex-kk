@@ -16,6 +16,7 @@ export interface Zone { id: string; name: string; delivery_fee: number; sort_ord
 
 export interface Product {
   id: string; slug: string; name: string; description: string;
+  usage_notes: string; category: string; video_url: string | null;
   price: number; old_price: number | null; stock: number; reserved: number;
   low_stock_alert: number; photos: string[]; flash_ends_at: string | null; active: boolean;
   created_at: string;

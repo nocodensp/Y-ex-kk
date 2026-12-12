@@ -4,6 +4,7 @@ import { supabase, errorMessage, type Product, type Zone } from '../../lib/supab
 import { fcfa, normalizePhone, phone as fmtPhone, waLink } from '../../lib/format';
 import { Countdown, FlashBadge, Icon, Modal, StockMeter } from '../../components/ui';
 import { PublicLayout, SHOP_WHATSAPP } from './PublicLayout';
+import { toEmbed } from '../../lib/video';
 
 const OTHER = '__autre__';
 
@@ -27,6 +28,7 @@ export default function ProductPage() {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ ref: string; total: number } | null>(null);
   const [ended, setEnded] = useState(false);
+  const [showVideo, setShowVideo] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -118,16 +120,27 @@ export default function ProductPage() {
   }
 
   const photos = product.photos.length ? product.photos : [];
+  const video = toEmbed(product.video_url);
   const discount = product.old_price && product.old_price > product.price
     ? Math.round((1 - product.price / product.old_price) * 100) : 0;
 
   return (
     <PublicLayout>
-      <div className="wrap product">
+      <div className="wrap" style={{ paddingTop: 14 }}>
+        <Link to={`/?categorie=${encodeURIComponent(product.category)}${source !== 'direct' ? `&src=${encodeURIComponent(source)}` : ''}`} className="small" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, textDecoration: 'none', fontWeight: 600 }}>
+          <Icon name="back" size={16} /> Boutique · {product.category}
+        </Link>
+      </div>
+      <div className="wrap product" style={{ paddingTop: 10 }}>
         <div className="gallery">
           <div className="main">
             {photos.length ? <img src={photos[photo]} alt={product.name} /> : <span className="muted">Photo bientôt disponible</span>}
             {product.flash_ends_at && !flashOver && <FlashBadge />}
+            {video && (
+              <button className="video-btn" onClick={() => setShowVideo(true)}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg> Voir la vidéo
+              </button>
+            )}
           </div>
           {photos.length > 1 && (
             <div className="thumbs">
@@ -232,8 +245,28 @@ export default function ProductPage() {
               <p className="desc">{product.description}</p>
             </div>
           )}
+          {product.usage_notes && (
+            <div className="panel">
+              <h2 style={{ fontSize: 17 }}>Comment l'utiliser</h2>
+              <p className="desc">{product.usage_notes}</p>
+              {video && <button className="btn btn-soft" onClick={() => setShowVideo(true)}>Voir la démonstration en vidéo</button>}
+            </div>
+          )}
         </div>
       </div>
+
+      {showVideo && video && (
+        <Modal label="Vidéo du produit" onClose={() => setShowVideo(false)}>
+          <div className="row" style={{ justifyContent: 'space-between' }}>
+            <h2 style={{ fontSize: 18 }}>{product.name}</h2>
+            <button className="icon-btn" style={{ background: 'var(--lavande)', color: 'var(--violet)' }} onClick={() => setShowVideo(false)} aria-label="Fermer la vidéo"><Icon name="x" /></button>
+          </div>
+          <div className="video-frame" style={{ aspectRatio: video.vertical ? '9 / 16' : '16 / 9', maxHeight: '70vh', marginInline: 'auto', width: video.vertical ? 'min(100%, 40vh)' : '100%' }}>
+            <iframe src={video.src} title={`Vidéo ${product.name}`} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen loading="lazy" />
+          </div>
+          <button className="btn btn-buy btn-block" onClick={() => { setShowVideo(false); document.querySelector('form.panel')?.scrollIntoView({ behavior: 'smooth' }); }}>Je le commande</button>
+        </Modal>
+      )}
 
       {confirming && (
         <Modal label="Confirmer la commande" onClose={() => !sending && setConfirming(false)}>

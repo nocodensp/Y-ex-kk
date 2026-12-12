@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { supabase, errorMessage, type Product } from '../../lib/supabase';
 import { fcfa, slugify } from '../../lib/format';
+import { toEmbed } from '../../lib/video';
 import { Empty, Icon, Modal, Spinner } from '../../components/ui';
 
 const SOURCES = [{ k: 'fb', l: 'Facebook' }, { k: 'ig', l: 'Instagram' }, { k: 'wa', l: 'WhatsApp' }, { k: 'tt', l: 'TikTok' }];
@@ -9,6 +10,7 @@ export default function Products() {
   const [list, setList] = useState<Product[] | null>(null);
   const [edit, setEdit] = useState<Product | 'new' | null>(null);
   const [share, setShare] = useState<Product | null>(null);
+  const [shopShare, setShopShare] = useState(false);
 
   const load = () => supabase.from('products').select('*').order('created_at', { ascending: false })
     .then(({ data }) => setList((data ?? []) as Product[]));
@@ -22,7 +24,10 @@ export default function Products() {
     <>
       <div className="page-head">
         <h1>Produits et stock</h1>
-        <button className="btn btn-buy btn-sm" onClick={() => setEdit('new')}><Icon name="plus" /> Nouveau produit</button>
+        <div className="row">
+          <button className="btn btn-soft btn-sm" onClick={() => setShopShare(true)}><Icon name="copy" size={16} /> Lien de la boutique</button>
+          <button className="btn btn-buy btn-sm" onClick={() => setEdit('new')}><Icon name="plus" /> Nouveau produit</button>
+        </div>
       </div>
       {!list ? <Spinner /> : list.length === 0 ? (
         <div className="card"><Empty title="Aucun produit">Ajoute ton premier produit pour obtenir son lien de commande.</Empty></div>
@@ -57,21 +62,23 @@ export default function Products() {
           </table>
         </div>
       )}
-      {edit && <Editor product={edit === 'new' ? null : edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load(); }} />}
-      {share && <Share p={share} onClose={() => setShare(null)} />}
+      {edit && <Editor product={edit === 'new' ? null : edit} categories={[...new Set((list ?? []).map((p) => p.category))].sort()}
+        onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load(); }} />}
+      {share && <Share title={`« ${share.name} »`} path={`/p/${share.slug}`} onClose={() => setShare(null)} />}
+      {shopShare && <Share title="la boutique" path="/" onClose={() => setShopShare(false)} />}
     </>
   );
 }
 
-function Share({ p, onClose }: { p: Product; onClose: () => void }) {
+function Share({ title, path, onClose }: { title: string; path: string; onClose: () => void }) {
   const [copied, setCopied] = useState<string | null>(null);
-  const url = (src: string) => `${location.origin}/p/${p.slug}?src=${src}`;
+  const url = (src: string) => `${location.origin}${path}?src=${src}`;
   async function copy(src: string) {
     try { await navigator.clipboard.writeText(url(src)); setCopied(src); } catch { setCopied(null); }
   }
   return (
     <Modal label="Liens du produit" onClose={onClose}>
-      <h2>Partager « {p.name} »</h2>
+      <h2>Partager {title}</h2>
       <p className="small muted">Utilise le lien de chaque réseau : le tableau de bord saura d'où viennent les commandes.</p>
       {SOURCES.map((s) => (
         <div key={s.k} className="field"><span>{s.l}</span>
@@ -102,8 +109,13 @@ const toLocalInput = (iso: string | null) => {
   return d.toISOString().slice(0, 16);
 };
 
-function Editor({ product, onClose, onSaved }: { product: Product | null; onClose: () => void; onSaved: () => void }) {
+const DEFAULT_CATEGORIES = ['Électroménager', 'Téléphones et accessoires', 'Maison', 'Mode', 'Beauté', 'Électronique'];
+
+function Editor({ product, categories, onClose, onSaved }: { product: Product | null; categories: string[]; onClose: () => void; onSaved: () => void }) {
   const [name, setName] = useState(product?.name ?? '');
+  const [category, setCategory] = useState(product?.category ?? '');
+  const [video, setVideo] = useState(product?.video_url ?? '');
+  const [usage, setUsage] = useState(product?.usage_notes ?? '');
   const [slug, setSlug] = useState(product?.slug ?? '');
   const [price, setPrice] = useState(product?.price?.toString() ?? '');
   const [oldPrice, setOldPrice] = useState(product?.old_price?.toString() ?? '');
@@ -138,9 +150,11 @@ function Editor({ product, onClose, onSaved }: { product: Product | null; onClos
     const row = {
       name: name.trim(), slug: s, price: Number(price), old_price: oldPrice ? Number(oldPrice) : null,
       stock: Number(stock || 0), low_stock_alert: Number(alertAt || 0), description: desc,
+      category: category.trim() || 'Divers', usage_notes: usage, video_url: video.trim() || null,
       flash_ends_at: flash ? new Date(flash).toISOString() : null, active, photos,
     };
     if (!row.name || !Number.isFinite(row.price) || row.price < 0) { setErr('Indique au moins le nom et le prix.'); return; }
+    if (row.video_url && !toEmbed(row.video_url)) { setErr('Lien vidéo non reconnu : colle le lien d\'une vidéo Facebook, YouTube, TikTok ou Instagram.'); return; }
     if (product && row.stock < product.reserved) { setErr(`Le stock ne peut pas être inférieur aux ${product.reserved} pièce(s) réservée(s) par des commandes en cours.`); return; }
     setBusy(true);
     const { error } = product
@@ -158,6 +172,11 @@ function Editor({ product, onClose, onSaved }: { product: Product | null; onClos
         <label className="field"><span>Nom du produit</span>
           <input className="input" value={name} onChange={(e) => { setName(e.target.value); if (!product) setSlug(slugify(e.target.value)); }} required placeholder="Ventilateur sur pied 16 pouces" />
         </label>
+        <label className="field"><span>Catégorie</span>
+          <input className="input" list="categories" value={category} onChange={(e) => setCategory(e.target.value)} placeholder="Électroménager" />
+          <datalist id="categories">{[...new Set([...categories, ...DEFAULT_CATEGORIES])].map((c) => <option key={c} value={c} />)}</datalist>
+          <small>Sert de filtre dans la boutique.</small>
+        </label>
         <label className="field"><span>Lien</span>
           <input className="input" value={slug} onChange={(e) => setSlug(slugify(e.target.value))} placeholder="ventilateur-16" />
           <small>yeexnakk…/p/{slug || '…'}</small>
@@ -174,6 +193,14 @@ function Editor({ product, onClose, onSaved }: { product: Product | null; onClos
         </label>
         <label className="field"><span>Description</span>
           <textarea className="textarea" value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Marque, modèle, caractéristiques utiles, garantie…" />
+        </label>
+        <label className="field"><span>Comment l'utiliser (facultatif)</span>
+          <textarea className="textarea" value={usage} onChange={(e) => setUsage(e.target.value)} placeholder={'1. Brancher le ventilateur\n2. Choisir la vitesse…'} />
+        </label>
+        <label className="field"><span>Vidéo du produit (facultatif)</span>
+          <input className="input" value={video} onChange={(e) => setVideo(e.target.value)} placeholder="https://www.facebook.com/…/videos/…" />
+          <small>Colle le lien d'une vidéo déjà publiée sur Facebook, YouTube, TikTok ou Instagram. Elle se lit directement sur la page du produit ; rien n'est stocké dans la base.</small>
+          {video.trim() && <small style={{ color: toEmbed(video) ? 'var(--ok)' : 'var(--ko)' }}>{toEmbed(video) ? `Vidéo ${toEmbed(video)!.platform} reconnue` : 'Lien non reconnu'}</small>}
         </label>
         <div className="field"><span>Photos</span>
           <div className="row">
