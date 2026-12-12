@@ -9,6 +9,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      devOptions: { enabled: true },
       includeAssets: ['favicon.svg', 'logo-blanc.svg', 'logo.svg'],
       manifest: {
         name: 'Yéex Ñàkk',

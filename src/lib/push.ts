@@ -26,7 +26,8 @@ export async function pushState(): Promise<PushState> {
 
 /** Demande l'autorisation et enregistre ce téléphone pour recevoir les alertes */
 export async function enablePush(userId: string): Promise<PushState> {
-  if ((await pushState()) === 'unsupported') return 'unsupported';
+  const current = await pushState();
+  if (current === 'unsupported' || current === 'ios-install') return current;
   const perm = await Notification.requestPermission();
   if (perm !== 'granted') return perm === 'denied' ? 'denied' : 'off';
   const reg = await navigator.serviceWorker.ready;

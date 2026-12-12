@@ -134,9 +134,22 @@ p { margin: 0; }
 .pub-foot { background: var(--nuit); color: #CDBFE6; padding-block: 28px; font-size: 13px; text-align: center; }
 
 /* ---------- fenêtre de confirmation ---------- */
-.overlay { position: fixed; inset: 0; background: rgba(30,20,40,.6); display: grid; place-items: end center; z-index: 50; padding: 0; animation: fade .15s ease-out; }
+.overlay { position: fixed; inset: 0; background: rgba(30,20,40,.6); display: grid; place-items: end center; z-index: 50; padding: 0; overflow-y: auto; overscroll-behavior: contain; animation: fade .15s ease-out; }
 @media (min-width: 600px) { .overlay { place-items: center; padding: 24px; } }
-.modal { width: 100%; max-width: 460px; background: #fff; border-radius: 20px 20px 0 0; padding: 22px 20px calc(20px + env(safe-area-inset-bottom)); display: grid; gap: 16px; max-height: 92vh; overflow-y: auto; animation: up .2s ease-out; }
+.modal { width: 100%; max-width: 460px; min-width: 0; background: #fff; border-radius: 20px 20px 0 0; padding: 22px 20px calc(20px + env(safe-area-inset-bottom)); display: grid; gap: 16px; max-height: 92vh; max-height: min(92vh, 92dvh); overflow-y: auto; overscroll-behavior: contain; animation: up .2s ease-out; }
+.payout-range { min-width: min(100%, 190px); }
+.payout-driver { min-width: 0; }
+.payout-driver-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.payout-driver-head h2 { font-size: 17px; }
+.payout-totals { display: flex; gap: 14px; flex-wrap: wrap; color: var(--lilas); font-size: 13px; }
+.payout-totals b { color: var(--encre); margin-left: 4px; font-variant-numeric: tabular-nums; }
+.payout-list { display: grid; }
+.payout-order { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--ligne); }
+.payout-order-main { display: grid; min-width: 0; }
+.payout-order-main b { overflow-wrap: anywhere; }
+.payout-amount, .payout-state { white-space: nowrap; }
+.payout-note { margin: 12px 2px 24px; }
+@media (max-width: 620px) { .payout-order { grid-template-columns: minmax(0, 1fr) auto; } .payout-state, .payout-action { grid-column: 1 / -1; justify-self: start; } .payout-totals { width: 100%; justify-content: space-between; } }
 @media (min-width: 600px) { .modal { border-radius: 20px; } }
 .modal h2 { font-size: 22px; font-style: italic; font-weight: 800; }
 @keyframes fade { from { opacity: 0; } }
@@ -209,8 +222,8 @@ table.t tr.click:hover td { background: #FBF9FE; }
 .cash b { font: italic 800 22px var(--display); color: var(--flash); }
 .grid2 { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 .prod-thumb { width: 52px; height: 52px; border-radius: var(--r-md); background: var(--lavande); object-fit: cover; flex: none; }
-.auth { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: var(--nuit); }
-.auth .box { width: 100%; max-width: 400px; background: #fff; border-radius: 20px; padding: 28px 22px; display: grid; gap: 16px; }
+.auth { min-height: 100vh; min-height: 100svh; min-height: 100dvh; display: grid; align-content: center; align-content: safe center; justify-items: center; overflow-x: hidden; overflow-y: auto; padding: max(24px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); background: var(--nuit); }
+.auth .box { width: 100%; max-width: 400px; min-width: 0; margin-block: auto; background: #fff; border-radius: 20px; padding: 28px 22px; display: grid; gap: 16px; }
 .auth .logo { background: var(--violet); margin: -28px -22px 4px; padding: 22px; border-radius: 20px 20px 0 0; display: grid; place-items: center; }
 .auth .logo img { height: 40px; width: auto; }
 .banner { background: var(--warn-bg); color: #7A5200; font-size: 13.5px; padding: 10px 16px; text-align: center; }
@@ -284,8 +297,21 @@ table.t tr.click:hover td { background: #FBF9FE; }
 }
 .banner { display: flex; gap: 10px; align-items: center; justify-content: center; }
 .banner-cta { background: var(--lavande); color: var(--violet); border-bottom: 1px solid var(--ligne); flex-wrap: wrap; }
+.banner-enabled { background: var(--ok-bg); color: var(--ok); border-bottom: 1px solid #C7EBD0; }
 .banner-cta .btn { width: auto; height: auto; }
 .banner button:not(.btn) { flex: none; border: 0; background: rgba(0,0,0,.06); border-radius: 99px; width: 28px; height: 28px; cursor: pointer; color: inherit; font-size: 16px; line-height: 1; }
+
+/* invitation à installer l'application sur l'appareil courant */
+.pwa-install { position: fixed; z-index: 40; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(560px, calc(100% - 24px)); display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--ligne); border-radius: var(--r-lg); background: #fff; color: var(--encre); box-shadow: 0 8px 32px rgba(30,20,40,.2); }
+.pwa-install__copy { display: grid; gap: 2px; min-width: 0; font-size: 12.5px; line-height: 1.35; }
+.pwa-install__copy b { color: var(--violet); font: 700 14px/1.25 var(--display); }
+.pwa-install__help { color: var(--lilas); }
+.pwa-install__actions { display: flex; align-items: center; gap: 6px; flex: none; }
+.pwa-install__close { width: 36px; height: 36px; border: 0; border-radius: 50%; background: var(--lavande); color: var(--violet); font-size: 22px; line-height: 1; cursor: pointer; }
+html.has-pwa-prompt .auth { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
+html.has-pwa-prompt .page { padding-bottom: 140px; }
+html.has-pwa-prompt .pub-foot { padding-bottom: calc(120px + env(safe-area-inset-bottom)); }
+html.has-pwa-prompt .cash { bottom: calc(80px + env(safe-area-inset-bottom)); }
 
 /* très petits téléphones (320 px) */
 @media (max-width: 400px) { .member .mid b { white-space: normal; } .member .mtop { align-items: flex-start; } }
@@ -297,6 +323,9 @@ table.t tr.click:hover td { background: #FBF9FE; }
   .ocard .actions .btn { flex-basis: 100%; }
   .panel { padding: 16px; }
   .price { font-size: 26px; }
+  .pwa-install { align-items: flex-start; gap: 8px; padding: 10px; }
+  .pwa-install__actions { gap: 2px; }
+  .pwa-install__actions .btn { padding-inline: 10px; font-size: 12px; }
 }
 
 /* tablette */

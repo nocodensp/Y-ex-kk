@@ -185,7 +185,7 @@ function Editor({ product, categories, onClose, onSaved }: { product: Product | 
           <input className="input" value={slug} onChange={(e) => setSlug(slugify(e.target.value))} placeholder="ventilateur-16" />
           <small>yeexnakk…/p/{slug || '…'}</small>
         </label>
-        <div className="grid2" style={{ gridTemplateColumns: '1fr 1fr' }}>
+        <div className="grid2" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
           <label className="field"><span>Prix de vente (F CFA)</span><input className="input" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ''))} required /></label>
           <label className="field"><span>Prix barré (facultatif)</span><input className="input" inputMode="numeric" value={oldPrice} onChange={(e) => setOldPrice(e.target.value.replace(/\D/g, ''))} /></label>
           <label className="field"><span>Stock total</span><input className="input" inputMode="numeric" value={stock} onChange={(e) => setStock(e.target.value.replace(/\D/g, ''))} /></label>

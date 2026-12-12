@@ -48,6 +48,10 @@ export default function Dashboard() {
     d, total: delivered.orders.filter((o) => o.driver_id === d.id).reduce((t, o) => t + o.total, 0),
     n: delivered.orders.filter((o) => o.driver_id === d.id).length,
   })).filter((x) => x.n > 0);
+  const feesByDriver = drivers.map((d) => {
+    const rows = delivered.orders.filter((o) => o.driver_id === d.id);
+    return { d, total: rows.filter((o) => !o.driver_fee_paid_at).reduce((sum, o) => sum + o.delivery_fee, 0), n: rows.filter((o) => !o.driver_fee_paid_at).length };
+  }).filter((x) => x.n > 0);
   const lowStock = products.filter((p) => p.stock - p.reserved <= p.low_stock_alert);
 
   if (loading) return <Spinner />;
@@ -74,6 +78,12 @@ export default function Dashboard() {
               <span>{d.full_name} <span className="muted small">({n} livraison{n > 1 ? 's' : ''})</span></span>
               <b className="tab">{fcfa(total)}</b>
             </div>
+          ))}
+        </div>
+        <div className="card stack">
+          <div className="row" style={{ justifyContent: 'space-between' }}><h2 style={{ fontSize: 17 }}>À verser aux livreurs</h2><Link className="small" to="/admin/paiements">Détail et règlements</Link></div>
+          {feesByDriver.length === 0 ? <p className="muted small">Aucun frais de livraison en attente aujourd'hui.</p> : feesByDriver.map(({ d, total, n }) => (
+            <div key={d.id} className="row" style={{ justifyContent: 'space-between' }}><span>{d.full_name} <span className="muted small">({n} non réglée{n > 1 ? 's' : ''})</span></span><b className="tab">{fcfa(total)}</b></div>
           ))}
         </div>
         <div className="card stack">

@@ -12,6 +12,7 @@ export function StaffLayout({ need, children }: { need: Perm; children: ReactNod
   const loc = useLocation();
   const [push, setPush] = useState<PushState | null>(null);
   const [pushErr, setPushErr] = useState<string | null>(null);
+  const [pushEnabledFeedback, setPushEnabledFeedback] = useState(false);
   const [hideBanner, setHideBanner] = useState(() => { try { return localStorage.getItem('yn-hide-notif') === '1'; } catch { return false; } });
 
   useEffect(() => {
@@ -20,7 +21,7 @@ export function StaffLayout({ need, children }: { need: Perm; children: ReactNod
       setPush(s);
       // déjà autorisé : on s'assure que ce téléphone est bien enregistré pour ce compte
       if (s === 'on') enablePush(profile.id).catch(() => { /* réessayé à la prochaine ouverture */ });
-    });
+    }).catch(() => setPush('unsupported'));
   }, [profile?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (loading) return <div className="empty">Chargement…</div>;
@@ -30,11 +31,19 @@ export function StaffLayout({ need, children }: { need: Perm; children: ReactNod
 
   async function activate() {
     setPushErr(null);
-    try { setPush(await enablePush(profile!.id)); } catch (e) { setPushErr(errorMessage(e)); }
+    try {
+      const state = await enablePush(profile!.id);
+      setPush(state);
+      if (state === 'on') {
+        setPushEnabledFeedback(true);
+        window.setTimeout(() => setPushEnabledFeedback(false), 3500);
+      }
+    } catch (e) { setPushErr(errorMessage(e)); }
   }
   const hide = () => { setHideBanner(true); try { localStorage.setItem('yn-hide-notif', '1'); } catch { /* */ } };
 
   const links = PERMS.filter((p) => can(profile, p.key));
+  if (can(profile, 'commandes')) links.push({ key: 'commandes', label: 'Règlements livreurs', help: 'Suit les frais de livraison dus aux livreurs et les versements effectués.', path: '/admin/paiements', nav: 'Paiements' });
   return (
     <div className="app">
       <header className="topbar">
@@ -53,9 +62,12 @@ export function StaffLayout({ need, children }: { need: Perm; children: ReactNod
       )}
       {push === 'off' && (
         <div className="banner banner-cta" role="status">
-          <span><b>Active les alertes sur ce téléphone</b> pour être prévenu des commandes, même application fermée.</span>
+          <span><b>Active les alertes sur cet appareil</b> pour être prévenu des commandes, même application fermée.</span>
           <button className="btn btn-primary btn-sm" onClick={activate}><Icon name="bell" size={16} /> Activer</button>
         </div>
+      )}
+      {pushEnabledFeedback && push === 'on' && (
+        <div className="banner banner-enabled" role="status"><Icon name="check" size={18} /> Alertes activées sur cet appareil.</div>
       )}
       {push === 'ios-install' && !hideBanner && (
         <div className="banner" role="status">
@@ -65,9 +77,12 @@ export function StaffLayout({ need, children }: { need: Perm; children: ReactNod
       )}
       {push === 'denied' && !hideBanner && (
         <div className="banner" role="status">
-          <span>Notifications bloquées : seul le son t'alerte quand l'application est ouverte. Autorise-les dans les réglages du navigateur.</span>
+          <span>Notifications bloquées : seul le son t'alerte quand l'application est ouverte. Autorise-les dans les réglages de cet appareil ou du navigateur.</span>
           <button onClick={hide} aria-label="Masquer ce message">×</button>
         </div>
+      )}
+      {push === 'unsupported' && (
+        <div className="banner" role="status">Ce navigateur ne prend pas en charge les alertes push. Essaie Chrome, Edge ou Safari récent sur cet appareil.</div>
       )}
       {pushErr && <div className="banner">{pushErr}</div>}
       <main className="wrap page" style={{ flex: 1 }}>{children}</main>

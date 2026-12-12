@@ -8,11 +8,13 @@ import Join from './pages/staff/Join';
 import Calls from './pages/staff/Calls';
 import Deliveries from './pages/staff/Deliveries';
 import { StaffLayout } from './pages/staff/StaffLayout';
+import { PwaInstallPrompt } from './components/PwaInstallPrompt';
 import Dashboard from './pages/admin/Dashboard';
 import Orders from './pages/admin/Orders';
 import Products from './pages/admin/Products';
 import Team from './pages/admin/Team';
 import Zones from './pages/admin/Zones';
+import DriverPayouts from './pages/admin/DriverPayouts';
 
 function NotConfigured() {
   return (
@@ -29,23 +31,27 @@ function NotConfigured() {
 export default function App() {
   if (!isConfigured) return <NotConfigured />;
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/p/:slug" element={<ProductPage />} />
-          <Route path="/connexion" element={<Login />} />
-          <Route path="/rejoindre/:token" element={<Join />} />
-          <Route path="/appels" element={<StaffLayout need="appels"><Calls /></StaffLayout>} />
-          <Route path="/livraison" element={<StaffLayout need="livraison"><Deliveries /></StaffLayout>} />
-          <Route path="/admin" element={<StaffLayout need="tableau_de_bord"><Dashboard /></StaffLayout>} />
-          <Route path="/admin/commandes" element={<StaffLayout need="commandes"><Orders /></StaffLayout>} />
-          <Route path="/admin/produits" element={<StaffLayout need="produits"><Products /></StaffLayout>} />
-          <Route path="/admin/equipe" element={<StaffLayout need="equipe"><Team /></StaffLayout>} />
-          <Route path="/admin/zones" element={<StaffLayout need="zones"><Zones /></StaffLayout>} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </BrowserRouter>
-    </AuthProvider>
+    <>
+      <PwaInstallPrompt />
+      <AuthProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/p/:slug" element={<ProductPage />} />
+            <Route path="/connexion" element={<Login />} />
+            <Route path="/rejoindre/:token" element={<Join />} />
+            <Route path="/appels" element={<StaffLayout need="appels"><Calls /></StaffLayout>} />
+            <Route path="/livraison" element={<StaffLayout need="livraison"><Deliveries /></StaffLayout>} />
+            <Route path="/admin" element={<StaffLayout need="tableau_de_bord"><Dashboard /></StaffLayout>} />
+            <Route path="/admin/commandes" element={<StaffLayout need="commandes"><Orders /></StaffLayout>} />
+            <Route path="/admin/paiements" element={<StaffLayout need="commandes"><DriverPayouts /></StaffLayout>} />
+            <Route path="/admin/produits" element={<StaffLayout need="produits"><Products /></StaffLayout>} />
+            <Route path="/admin/equipe" element={<StaffLayout need="equipe"><Team /></StaffLayout>} />
+            <Route path="/admin/zones" element={<StaffLayout need="zones"><Zones /></StaffLayout>} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </BrowserRouter>
+      </AuthProvider>
+    </>
   );
 }

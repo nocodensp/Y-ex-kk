@@ -45,11 +45,14 @@ export default function Team() {
   const others = team.filter((p) => !p.is_owner);
   const pending = invites.filter((i) => !i.used_at && new Date(i.expires_at) > new Date());
   const activity = useMemo(() => {
-    const m = new Map<string, { confirmed: number; delivered: number; cash: number }>();
-    const get = (id: string) => { if (!m.has(id)) m.set(id, { confirmed: 0, delivered: 0, cash: 0 }); return m.get(id)!; };
+    const m = new Map<string, { confirmed: number; delivered: number; cash: number; fees: number; unpaid: number }>();
+    const get = (id: string) => { if (!m.has(id)) m.set(id, { confirmed: 0, delivered: 0, cash: 0, fees: 0, unpaid: 0 }); return m.get(id)!; };
     today.forEach((o) => {
       if (o.agent_id && o.confirmed_at && o.confirmed_at >= startOfToday()) get(o.agent_id).confirmed++;
-      if (o.driver_id && o.status === 'livree' && o.delivered_at && o.delivered_at >= startOfToday()) { const a = get(o.driver_id); a.delivered++; a.cash += o.total; }
+      if (o.driver_id && o.status === 'livree' && o.delivered_at && o.delivered_at >= startOfToday()) {
+        const a = get(o.driver_id); a.delivered++; a.cash += o.total; a.fees += o.delivery_fee;
+        if (!o.driver_fee_paid_at) a.unpaid += o.delivery_fee;
+      }
     });
     return m;
   }, [today]);
@@ -108,7 +111,7 @@ export default function Team() {
                 )}
                 {a && (
                   <p className="small today">Aujourd'hui : {a.confirmed > 0 && <b>{a.confirmed} confirmée{a.confirmed > 1 ? 's' : ''}</b>}
-                    {a.delivered > 0 && <b>{a.delivered} livrée{a.delivered > 1 ? 's' : ''} · {fcfa(a.cash)}</b>}</p>
+                    {a.delivered > 0 && <b>{a.delivered} livrée{a.delivered > 1 ? 's' : ''} · {fcfa(a.cash)} encaissés · {fcfa(a.fees)} de frais livreur ({fcfa(a.unpaid)} à verser)</b>}</p>
                 )}
                 <div className="row">
                   <button className="btn btn-ghost btn-sm" onClick={() => setEditing(p)}>Modifier les droits</button>

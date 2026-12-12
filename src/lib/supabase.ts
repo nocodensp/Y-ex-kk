@@ -31,6 +31,7 @@ export interface Order {
   call_attempts: number; next_call_at: string; cancel_reason: string | null; failure_reason: string | null;
   payment_method: string | null; agent_id: string | null; driver_id: string | null;
   confirmed_at: string | null; delivered_at: string | null; created_at: string; updated_at: string;
+  driver_fee_paid_at: string | null; driver_fee_paid_by: string | null;
 }
 
 export interface Profile {
@@ -56,6 +57,7 @@ const ERRORS: Record<string, string> = {
   INVITATION_INVALIDE: 'Cette invitation a expiré ou a déjà été utilisée. Demande un nouveau lien.',
   ADMIN_EXISTE_DEJA: 'Un administrateur existe déjà. Demande une invitation.',
   LIVREUR_INVALIDE: 'Ce livreur est introuvable ou désactivé.',
+  LIVRAISON_NON_REGLEE: 'Seule une livraison terminée et attribuée peut être réglée.',
   PROPRIETAIRE_PROTEGE: "Le compte de l'administrateur principal ne peut être ni supprimé, ni désactivé, ni limité.",
   FRAIS_INVALIDES: 'Frais de livraison invalides.',
   RESERVE_PROPRIETAIRE: "Seul l'administrateur principal peut donner le droit de gérer l'équipe.",
