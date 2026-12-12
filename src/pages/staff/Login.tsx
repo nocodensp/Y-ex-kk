@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router-dom';
 import { supabase, errorMessage } from '../../lib/supabase';
-import { homeForRole, useAuth } from '../../lib/auth';
+import { homeFor, useAuth } from '../../lib/auth';
 import { PasswordInput } from '../../components/ui';
 
 /** Connexion de l'équipe. Si aucun administrateur n'existe encore, propose de créer le premier compte. */
@@ -22,7 +22,7 @@ export default function Login() {
     });
   }, []);
 
-  if (!loading && session && profile?.active) return <Navigate to={homeForRole(profile.role)} replace />;
+  if (!loading && session && profile?.active) return <Navigate to={homeFor(profile)} replace />;
 
   async function submit(e: FormEvent) {
     e.preventDefault();

@@ -36,13 +36,13 @@ export default function App() {
           <Route path="/p/:slug" element={<ProductPage />} />
           <Route path="/connexion" element={<Login />} />
           <Route path="/rejoindre/:token" element={<Join />} />
-          <Route path="/appels" element={<StaffLayout roles={['admin', 'agent']}><Calls /></StaffLayout>} />
-          <Route path="/livraison" element={<StaffLayout roles={['admin', 'livreur']}><Deliveries /></StaffLayout>} />
-          <Route path="/admin" element={<StaffLayout roles={['admin']}><Dashboard /></StaffLayout>} />
-          <Route path="/admin/commandes" element={<StaffLayout roles={['admin']}><Orders /></StaffLayout>} />
-          <Route path="/admin/produits" element={<StaffLayout roles={['admin']}><Products /></StaffLayout>} />
-          <Route path="/admin/equipe" element={<StaffLayout roles={['admin']}><Team /></StaffLayout>} />
-          <Route path="/admin/zones" element={<StaffLayout roles={['admin']}><Zones /></StaffLayout>} />
+          <Route path="/appels" element={<StaffLayout need="appels"><Calls /></StaffLayout>} />
+          <Route path="/livraison" element={<StaffLayout need="livraison"><Deliveries /></StaffLayout>} />
+          <Route path="/admin" element={<StaffLayout need="tableau_de_bord"><Dashboard /></StaffLayout>} />
+          <Route path="/admin/commandes" element={<StaffLayout need="commandes"><Orders /></StaffLayout>} />
+          <Route path="/admin/produits" element={<StaffLayout need="produits"><Products /></StaffLayout>} />
+          <Route path="/admin/equipe" element={<StaffLayout need="equipe"><Team /></StaffLayout>} />
+          <Route path="/admin/zones" element={<StaffLayout need="zones"><Zones /></StaffLayout>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>

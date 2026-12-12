@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { supabase, errorMessage } from '../../lib/supabase';
-import { homeForRole, useAuth } from '../../lib/auth';
+import { supabase, errorMessage, type Profile } from '../../lib/supabase';
+import { homeFor, useAuth } from '../../lib/auth';
 import { PasswordInput } from '../../components/ui';
 
 const ROLE: Record<string, string> = { admin: 'administrateur', agent: 'téléconseiller', livreur: 'livreur' };
@@ -39,7 +39,7 @@ export default function Join() {
       const r = await supabase.rpc('accept_invitation', { p_token: token, p_full_name: name, p_phone: phone });
       if (r.error) throw r.error;
       await refreshProfile();
-      nav(homeForRole((r.data as { role: string }).role), { replace: true });
+      nav(homeFor(r.data as Profile), { replace: true });
     } catch (err) {
       setError((err as Error).message === 'CONFIRMATION_EMAIL'
         ? "Ton compte est créé, mais l'administrateur doit désactiver la confirmation par e-mail dans Supabase."

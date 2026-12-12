@@ -51,5 +51,4 @@ export function useAuth() {
   return c;
 }
 
-export const homeForRole = (role?: string) =>
-  role === 'admin' ? '/admin' : role === 'agent' ? '/appels' : role === 'livreur' ? '/livraison' : '/connexion';
+export { homeFor } from './perms';

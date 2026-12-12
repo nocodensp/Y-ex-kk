@@ -34,6 +34,7 @@ export interface Order {
 
 export interface Profile {
   id: string; full_name: string; phone: string | null; role: Role; zone_ids: string[]; active: boolean;
+  is_owner: boolean; permissions: string[];
 }
 
 /** Messages d'erreur lisibles pour les codes levés par les fonctions SQL. */
@@ -54,6 +55,8 @@ const ERRORS: Record<string, string> = {
   INVITATION_INVALIDE: 'Cette invitation a expiré ou a déjà été utilisée. Demande un nouveau lien.',
   ADMIN_EXISTE_DEJA: 'Un administrateur existe déjà. Demande une invitation.',
   LIVREUR_INVALIDE: 'Ce livreur est introuvable ou désactivé.',
+  PROPRIETAIRE_PROTEGE: "Le compte de l'administrateur principal ne peut être ni supprimé, ni désactivé, ni limité.",
+  RESERVE_PROPRIETAIRE: "Seul l'administrateur principal peut donner le droit de gérer l'équipe.",
 };
 
 export function errorMessage(e: unknown): string {

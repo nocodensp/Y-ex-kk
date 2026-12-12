@@ -1,27 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Navigate, NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../../lib/auth';
-import type { Role } from '../../lib/supabase';
 import { askNotificationPermission } from '../../lib/notify';
+import { can, homeFor, PERMS, ROLE_LABEL, type Perm } from '../../lib/perms';
 import { Icon } from '../../components/ui';
 
-const ROLE_LABEL: Record<Role, string> = { admin: 'Administrateur', agent: 'Téléconseiller', livreur: 'Livreur' };
-
-const NAV: Record<Role, { to: string; label: string }[]> = {
-  admin: [
-    { to: '/admin', label: 'Tableau de bord' },
-    { to: '/admin/commandes', label: 'Commandes' },
-    { to: '/appels', label: 'Appels' },
-    { to: '/admin/produits', label: 'Produits et stock' },
-    { to: '/admin/equipe', label: 'Équipe' },
-    { to: '/admin/zones', label: 'Zones' },
-  ],
-  agent: [{ to: '/appels', label: 'Appels' }],
-  livreur: [{ to: '/livraison', label: 'Mes livraisons' }],
-};
-
-/** Protège une page de l'équipe et affiche la barre de navigation adaptée au rôle. */
-export function StaffLayout({ roles, children }: { roles: Role[]; children: ReactNode }) {
+/** Protège une page de l'équipe selon les droits, et n'affiche dans le menu que ce que la personne peut ouvrir. */
+export function StaffLayout({ need, children }: { need: Perm; children: ReactNode }) {
   const { session, profile, loading, signOut } = useAuth();
   const loc = useLocation();
   const [perm, setPerm] = useState<string>(typeof Notification === 'undefined' ? 'unsupported' : Notification.permission);
@@ -31,18 +16,15 @@ export function StaffLayout({ roles, children }: { roles: Role[]; children: Reac
   if (loading) return <div className="empty">Chargement…</div>;
   if (!session) return <Navigate to="/connexion" state={{ from: loc.pathname }} replace />;
   if (!profile || !profile.active) return <Navigate to="/connexion" replace />;
-  if (!roles.includes(profile.role)) {
-    const home = profile.role === 'admin' ? '/admin' : profile.role === 'agent' ? '/appels' : '/livraison';
-    return <Navigate to={home} replace />;
-  }
+  if (!can(profile, need)) return <Navigate to={homeFor(profile)} replace />;
 
-  const links = NAV[profile.role];
+  const links = PERMS.filter((p) => can(profile, p.key));
   return (
     <div className="app">
       <header className="topbar">
         <div className="wrap">
           <img src="/logo-blanc.svg" alt="Yéex Ñàkk" />
-          <div className="who"><b>{profile.full_name || 'Équipe'}</b>{ROLE_LABEL[profile.role]}</div>
+          <div className="who"><b>{profile.full_name || 'Équipe'}</b>{profile.is_owner ? 'Administrateur principal' : ROLE_LABEL[profile.role]}</div>
           <button className="icon-btn" style={{ background: 'rgba(255,255,255,.12)', color: '#fff' }} onClick={signOut} aria-label="Se déconnecter">
             <Icon name="logout" />
           </button>
@@ -50,7 +32,7 @@ export function StaffLayout({ roles, children }: { roles: Role[]; children: Reac
       </header>
       {links.length > 1 && (
         <nav className="nav"><div className="wrap">
-          {links.map((l) => <NavLink key={l.to} to={l.to} end>{l.label}</NavLink>)}
+          {links.map((l) => <NavLink key={l.path} to={l.path} end>{l.nav}</NavLink>)}
         </div></nav>
       )}
       {perm === 'denied' && (
