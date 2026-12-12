@@ -17,7 +17,7 @@ export default function Dashboard() {
   const [drivers, setDrivers] = useState<Profile[]>([]);
   useEffect(() => {
     supabase.from('products').select('*').eq('active', true).then(({ data }) => setProducts((data ?? []) as Product[]));
-    supabase.from('profiles').select('*').eq('role', 'livreur').then(({ data }) => setDrivers((data ?? []) as Profile[]));
+    supabase.from('profiles').select('*').then(({ data }) => setDrivers((data ?? []) as Profile[]));
   }, []);
 
   const s = useMemo(() => {
@@ -28,7 +28,7 @@ export default function Dashboard() {
     const byProduct: Record<string, number> = {};
     orders.forEach((o) => {
       bySource[o.source] = (bySource[o.source] ?? 0) + 1;
-      byProduct[o.product_name] = (byProduct[o.product_name] ?? 0) + o.quantity;
+      if (o.status !== 'annulee') byProduct[o.product_name] = (byProduct[o.product_name] ?? 0) + o.quantity;
     });
     return {
       received: orders.length,

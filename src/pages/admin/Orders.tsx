@@ -78,7 +78,7 @@ function OrderDetail({ o, team, onClose, onChange }: { o: Order; team: Profile[]
   const [events, setEvents] = useState<Event[]>([]);
   const [driver, setDriver] = useState(o.driver_id ?? '');
   const [err, setErr] = useState<string | null>(null);
-  const drivers = team.filter((p) => p.role === 'livreur' && p.active);
+  const drivers = team.filter((p) => p.active && (p.is_owner || p.permissions.includes('livraison')));
   const who = (id: string | null) => (id ? team.find((p) => p.id === id)?.full_name ?? 'Équipe' : 'Client');
 
   useEffect(() => {
