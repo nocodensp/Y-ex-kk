@@ -30,6 +30,28 @@ export default defineConfig({
         navigateFallback: '/index.html',
         importScripts: ['/push-sw.js'],
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        runtimeCaching: [
+          {
+            urlPattern: /\/rest\/v1\/products(?:\?|&).*active=eq\.true(?:&|$)/,
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'yeex-public-products-v1', expiration: { maxEntries: 60, maxAgeSeconds: 86400 }, cacheableResponse: { statuses: [0, 200] } },
+          },
+          {
+            urlPattern: /\/rest\/v1\/zones(?:\?|&).*active=eq\.true(?:&|$)/,
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'yeex-public-zones-v1', expiration: { maxEntries: 10, maxAgeSeconds: 86400 }, cacheableResponse: { statuses: [0, 200] } },
+          },
+          {
+            urlPattern: /\/rest\/v1\/settings(?:\?|&).*id=eq\.1(?:&|$)/,
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'yeex-public-settings-v1', expiration: { maxEntries: 3, maxAgeSeconds: 86400 }, cacheableResponse: { statuses: [0, 200] } },
+          },
+          {
+            urlPattern: /\/storage\/v1\/object\/public\/produits\//,
+            handler: 'CacheFirst',
+            options: { cacheName: 'yeex-product-images-v1', expiration: { maxEntries: 120, maxAgeSeconds: 2592000 }, cacheableResponse: { statuses: [0, 200] } },
+          },
+        ],
       },
     }),
   ],

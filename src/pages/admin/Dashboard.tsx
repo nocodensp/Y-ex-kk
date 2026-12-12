@@ -44,10 +44,13 @@ export default function Dashboard() {
     };
   }, [orders, delivered.orders]);
 
-  const cashByDriver = drivers.map((d) => ({
-    d, total: delivered.orders.filter((o) => o.driver_id === d.id).reduce((t, o) => t + o.total, 0),
-    n: delivered.orders.filter((o) => o.driver_id === d.id).length,
-  })).filter((x) => x.n > 0);
+  const cashByDriver = drivers.map((d) => {
+    const rows = delivered.orders.filter((o) => o.driver_id === d.id);
+    const due = rows.filter((o) => !o.cash_remitted_at);
+    const returned = rows.filter((o) => o.cash_remitted_at);
+    return { d, total: due.reduce((t, o) => t + o.total, 0), n: due.length,
+      returned: returned.reduce((t, o) => t + (o.cash_remitted_amount ?? 0), 0) };
+  }).filter((x) => x.n > 0 || x.returned > 0);
   const feesByDriver = drivers.map((d) => {
     const rows = delivered.orders.filter((o) => o.driver_id === d.id);
     return { d, total: rows.filter((o) => !o.driver_fee_paid_at).reduce((sum, o) => sum + o.delivery_fee, 0), n: rows.filter((o) => !o.driver_fee_paid_at).length };
@@ -73,9 +76,9 @@ export default function Dashboard() {
       <div className="grid2">
         <div className="card stack">
           <h2 style={{ fontSize: 17 }}>Argent à récupérer</h2>
-          {cashByDriver.length === 0 ? <p className="muted small">Aucune livraison encaissée aujourd'hui.</p> : cashByDriver.map(({ d, total, n }) => (
+          {cashByDriver.length === 0 ? <p className="muted small">Aucune livraison encaissée aujourd'hui.</p> : cashByDriver.map(({ d, total, n, returned }) => (
             <div key={d.id} className="row" style={{ justifyContent: 'space-between' }}>
-              <span>{d.full_name} <span className="muted small">({n} livraison{n > 1 ? 's' : ''})</span></span>
+              <span>{d.full_name} <span className="muted small">({n} livraison{n > 1 ? 's' : ''} à remettre · {fcfa(returned)} déjà remis)</span></span>
               <b className="tab">{fcfa(total)}</b>
             </div>
           ))}

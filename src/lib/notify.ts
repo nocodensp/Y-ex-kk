@@ -31,6 +31,9 @@ export async function notify(title: string, body: string, tag?: string) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   try {
     const reg = await navigator.serviceWorker?.getRegistration();
+    // Si cet appareil reçoit déjà le push serveur, ne double pas la notification
+    // système avec celle déclenchée par Realtime quand l'application est ouverte.
+    if ('PushManager' in window && await reg?.pushManager.getSubscription()) return;
     if (reg) await reg.showNotification(title, { body, tag, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png' });
     else new Notification(title, { body, tag, icon: '/icons/icon-192.png' });
   } catch { /* ignoré */ }

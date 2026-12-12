@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { supabase, errorMessage, type Product } from '../../lib/supabase';
 import { fcfa, slugify } from '../../lib/format';
+import { PRODUCT_CATEGORIES } from '../../lib/categories';
 import { toEmbed } from '../../lib/video';
 import { Empty, Icon, Modal, Spinner } from '../../components/ui';
 
@@ -111,7 +112,7 @@ const toLocalInput = (iso: string | null) => {
   return d.toISOString().slice(0, 16);
 };
 
-const DEFAULT_CATEGORIES = ['Électroménager', 'Téléphones et accessoires', 'Maison', 'Mode', 'Beauté', 'Électronique'];
+const DEFAULT_CATEGORIES = PRODUCT_CATEGORIES;
 
 function Editor({ product, categories, onClose, onSaved }: { product: Product | null; categories: string[]; onClose: () => void; onSaved: () => void }) {
   const [name, setName] = useState(product?.name ?? '');
@@ -179,7 +180,7 @@ function Editor({ product, categories, onClose, onSaved }: { product: Product | 
         <label className="field"><span>Catégorie</span>
           <input className="input" list="categories" value={category} onChange={(e) => setCategory(e.target.value)} placeholder="Électroménager" />
           <datalist id="categories">{[...new Set([...categories, ...DEFAULT_CATEGORIES])].map((c) => <option key={c} value={c} />)}</datalist>
-          <small>Sert de filtre dans la boutique.</small>
+          <small>Choisis une suggestion ou saisis une catégorie personnalisée. Le filtre client reprend les catégories qui ont des produits en ligne.</small>
         </label>
         <label className="field"><span>Lien</span>
           <input className="input" value={slug} onChange={(e) => setSlug(slugify(e.target.value))} placeholder="ventilateur-16" />

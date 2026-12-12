@@ -22,6 +22,7 @@ export default function Deliveries() {
   const todo = orders.filter((o) => o.status === 'confirmee' || o.status === 'en_route');
   const done = orders.filter((o) => o.status === 'livree');
   const cash = done.reduce((s, o) => s + o.total, 0);
+  const cashToRemit = done.filter((o) => !o.cash_remitted_at).reduce((s, o) => s + o.total, 0);
   const deliveryFees = done.reduce((s, o) => s + o.delivery_fee, 0);
   const payoutDue = done.filter((o) => !o.driver_fee_paid_at).reduce((s, o) => s + o.delivery_fee, 0);
   const payoutPaid = deliveryFees - payoutDue;
@@ -39,6 +40,7 @@ export default function Deliveries() {
         <div className="kpi"><span className="l">À livrer</span><span className="v" style={{ color: todo.length ? 'var(--braise)' : undefined }}>{todo.length}</span></div>
         <div className="kpi"><span className="l">Livrées aujourd'hui</span><span className="v" style={{ color: 'var(--ok)' }}>{done.length}</span></div>
         <div className="kpi"><span className="l">Encaissé aujourd'hui</span><span className="v" style={{ fontSize: 22 }}>{fcfa(cash)}</span></div>
+        <div className="kpi"><span className="l">À remettre à la boutique</span><span className="v" style={{ fontSize: 22, color: cashToRemit ? 'var(--braise)' : 'var(--ok)' }}>{fcfa(cashToRemit)}</span><span className="s">remise confirmée par l'administration</span></div>
         <div className="kpi"><span className="l">Frais gagnés aujourd'hui</span><span className="v" style={{ fontSize: 22 }}>{fcfa(deliveryFees)}</span><span className="s">{fcfa(payoutDue)} à recevoir · {fcfa(payoutPaid)} déjà versés</span></div>
       </div>
       {error && <div className="alert alert-ko">{error}</div>}
@@ -57,15 +59,15 @@ export default function Deliveries() {
             {done.map((o) => (
               <div key={o.id} className="row small" style={{ justifyContent: 'space-between' }}>
                 <span>{o.customer_name} · {o.product_name} × {o.quantity} · {o.zone_label}</span>
-                <span className="tab"><b>{fcfa(o.total)}</b> encaissés · <b>{fcfa(o.delivery_fee)}</b> frais · {o.driver_fee_paid_at ? 'réglés' : 'à recevoir'} · {PAYMENT_LABEL[o.payment_method ?? ''] ?? ''}</span>
+                <span className="tab"><b>{fcfa(o.total)}</b> encaissés · {o.cash_remitted_at ? 'remis à la boutique' : 'à remettre'} · <b>{fcfa(o.delivery_fee)}</b> frais · {o.driver_fee_paid_at ? 'réglés' : 'à recevoir'} · {PAYMENT_LABEL[o.payment_method ?? ''] ?? ''}</span>
               </div>
             ))}
           </div>
         </details>
       )}
       <div className="cash" style={{ marginInline: 'calc(-1 * max(16px, env(safe-area-inset-left)))', borderRadius: 0 }}>
-        <span><Icon name="wallet" /> À remettre à la boutique aujourd'hui</span>
-        <b className="tab">{fcfa(cash)}</b>
+        <span><Icon name="wallet" /> Reste à remettre à la boutique aujourd'hui</span>
+        <b className="tab">{fcfa(cashToRemit)}</b>
       </div>
     </>
   );

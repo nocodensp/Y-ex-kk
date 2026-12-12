@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { supabase, errorMessage, type Order, type Zone } from '../../lib/supabase';
+import { supabase, errorMessage, type Order, type Profile, type Zone } from '../../lib/supabase';
 import { useOrders } from '../../lib/useOrders';
 import { fcfa, minutesSince, phone as fmtPhone, startOfToday, telLink, timeAgo, waLink } from '../../lib/format';
 import { useAuth } from '../../lib/auth';
@@ -16,7 +16,9 @@ export default function Calls() {
     alertWhen: (o, prev) => (!prev ? `Nouvelle commande : ${o.customer_name} — ${o.product_name} × ${o.quantity}` : null),
   });
   const [zones, setZones] = useState<Zone[]>([]);
+  const [members, setMembers] = useState<Pick<Profile, 'id' | 'full_name'>[]>([]);
   useEffect(() => { supabase.from('zones').select('*').eq('active', true).order('sort_order').then(({ data }) => setZones((data ?? []) as Zone[])); }, []);
+  useEffect(() => { supabase.from('profiles').select('id,full_name').then(({ data }) => setMembers((data ?? []) as Pick<Profile, 'id' | 'full_name'>[])); }, []);
 
   const { profile } = useAuth();
   const [mine, setMine] = useState({ confirmed: 0, cancelled: 0 });
@@ -54,12 +56,12 @@ export default function Calls() {
       {loading ? <Spinner /> : due.length === 0 ? (
         <div className="card"><Empty title="Aucune commande à appeler">Les nouvelles commandes apparaîtront ici avec une alerte sonore.</Empty></div>
       ) : (
-        <div className="olist">{due.map((o) => <CallCard key={o.id} o={o} zones={zones} onDone={reload} />)}</div>
+        <div className="olist">{due.map((o) => <CallCard key={o.id} o={o} zones={zones} members={members} me={profile?.id ?? ''} onDone={reload} />)}</div>
       )}
       {later.length > 0 && (
         <>
           <h2 style={{ fontSize: 18, marginTop: 8 }}>À rappeler plus tard</h2>
-          <div className="olist">{later.map((o) => <CallCard key={o.id} o={o} zones={zones} onDone={reload} />)}</div>
+          <div className="olist">{later.map((o) => <CallCard key={o.id} o={o} zones={zones} members={members} me={profile?.id ?? ''} onDone={reload} />)}</div>
         </>
       )}
       <Confirmed />
@@ -122,7 +124,7 @@ function History({ phone }: { phone: string }) {
   );
 }
 
-function CallCard({ o, zones, onDone }: { o: Order; zones: Zone[]; onDone: () => void }) {
+function CallCard({ o, zones, members, me, onDone }: { o: Order; zones: Zone[]; members: Pick<Profile, 'id' | 'full_name'>[]; me: string; onDone: () => void }) {
   const [mode, setMode] = useState<null | 'confirm' | 'cancel'>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -131,7 +133,20 @@ function CallCard({ o, zones, onDone }: { o: Order; zones: Zone[]; onDone: () =>
   const [landmark, setLandmark] = useState(o.landmark);
   const [customFee, setCustomFee] = useState(o.zone_id ? '' : String(o.delivery_fee || ''));
   const [reason, setReason] = useState('');
+  const [claimBusy, setClaimBusy] = useState(false);
   const late = o.status === 'nouvelle' && minutesSince(o.created_at) > 30;
+  const claimFresh = Boolean(o.call_claimed_at && Date.now() - new Date(o.call_claimed_at).getTime() < 15 * 60 * 1000);
+  const owned = o.call_claimed_by === me && claimFresh;
+  const claimedByOther = Boolean(o.call_claimed_by && o.call_claimed_by !== me && claimFresh);
+  const claimName = members.find((member) => member.id === o.call_claimed_by)?.full_name ?? 'un autre membre';
+
+  async function claim() {
+    setClaimBusy(true); setErr(null);
+    const { error } = await supabase.rpc('claim_order_call', { p_order: o.id });
+    setClaimBusy(false);
+    if (error) { setErr(errorMessage(error)); return; }
+    onDone();
+  }
 
   async function act(action: 'confirmer' | 'pas_de_reponse' | 'annuler') {
     setBusy(true); setErr(null);
@@ -167,6 +182,14 @@ function CallCard({ o, zones, onDone }: { o: Order; zones: Zone[]; onDone: () =>
       </div>
       {o.message && <div className="msg">« {o.message} »</div>}
       <History phone={o.customer_phone} />
+      {claimedByOther ? <div className="alert alert-warn">Appel pris en charge par {claimName}. La réservation expire après 15 minutes.</div> : (
+        <div className="actions">
+          {!owned && <button className="btn btn-primary" onClick={claim} disabled={claimBusy}><Icon name="phone" /> {claimBusy ? 'Prise en charge…' : 'Prendre en charge cet appel'}</button>}
+          {owned && <span className="pill st-confirmee">Appel pris en charge par toi · 15 min</span>}
+        </div>
+      )}
+      {owned && (
+      <>
       <div className="actions">
         <a className="btn btn-primary" href={telLink(o.customer_phone)}><Icon name="phone" /> {fmtPhone(o.customer_phone)}</a>
         <a className="btn btn-soft" href={waLink(o.customer_phone, `Bonjour ${o.customer_name}, c'est Yéex Ñàkk pour votre commande ${o.ref} (${o.product_name}).`)} target="_blank" rel="noreferrer"><Icon name="wa" /> WhatsApp</a>
@@ -176,6 +199,8 @@ function CallCard({ o, zones, onDone }: { o: Order; zones: Zone[]; onDone: () =>
         <button className="btn btn-soft" onClick={() => act('pas_de_reponse')} disabled={busy}>Pas de réponse</button>
         <button className="btn btn-ko" onClick={() => setMode('cancel')} disabled={busy}><Icon name="x" /> Annuler</button>
       </div>
+      </>
+      )}
       {err && !mode && <div className="alert alert-ko">{err}</div>}
 
       {mode === 'confirm' && (

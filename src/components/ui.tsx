@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { OrderStatus } from '../lib/supabase';
 import { STATUS_LABEL } from '../lib/format';
 
-type IconName = 'bolt' | 'phone' | 'wa' | 'truck' | 'wallet' | 'shield' | 'check' | 'x' | 'pin' | 'msg' | 'back' | 'bell' | 'copy' | 'logout' | 'plus';
+type IconName = 'bolt' | 'phone' | 'wa' | 'truck' | 'wallet' | 'shield' | 'check' | 'x' | 'pin' | 'msg' | 'back' | 'bell' | 'copy' | 'logout' | 'plus' | 'clock';
 
 const PATHS: Record<IconName, ReactNode> = {
   bolt: <path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="currentColor" stroke="none" />,
@@ -20,6 +20,7 @@ const PATHS: Record<IconName, ReactNode> = {
   copy: <><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" /></>,
   logout: <><path d="M15 4h4v16h-4" /><path d="M10 8l-4 4 4 4M6 12h10" /></>,
   plus: <path d="M12 5v14M5 12h14" />,
+  clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
 };
 
 export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {

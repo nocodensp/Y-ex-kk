@@ -7,6 +7,8 @@ import { PublicLayout } from './PublicLayout';
 import { useSettings } from '../../lib/settings';
 import { toEmbed } from '../../lib/video';
 import { offerOf } from '../../lib/price';
+import { isNetworkError, OUTBOX_RESULT, queueOrder, registerOrderBackgroundSync, signalOutboxChanged, type OrderPayload, type SentOrder } from '../../lib/offlineOrders';
+import { cacheProducts, cacheZones, readCachedProduct, readCachedZones } from '../../lib/publicCatalogCache';
 
 const OTHER = '__autre__';
 
@@ -20,7 +22,7 @@ export default function ProductPage() {
 
   const [product, setProduct] = useState<Product | null>(null);
   const [zones, setZones] = useState<Zone[]>([]);
-  const [state, setState] = useState<'loading' | 'ready' | 'missing'>('loading');
+  const [state, setState] = useState<'loading' | 'ready' | 'missing' | 'offline'>('loading');
   const [photo, setPhoto] = useState(0);
   const [qty, setQty] = useState(1);
   const [form, setForm] = useState<Form>(EMPTY);
@@ -28,24 +30,52 @@ export default function ProductPage() {
   const [confirming, setConfirming] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<{ ref: string; total: number } | null>(null);
+  const [done, setDone] = useState<{ status: 'sent'; ref: string; total: number } | { status: 'pending'; id: string; total: number } | { status: 'rejected'; message: string } | null>(null);
+  const [online, setOnline] = useState(() => navigator.onLine);
   const [ended, setEnded] = useState(false);
   const [showVideo, setShowVideo] = useState(false);
   const settings = useSettings();
 
   useEffect(() => {
-    (async () => {
+    let active = true;
+    const load = async () => {
       const [p, z] = await Promise.all([
         supabase.from('products').select('*').eq('slug', slug).eq('active', true).maybeSingle(),
         supabase.from('zones').select('*').eq('active', true).order('sort_order'),
       ]);
-      if (!p.data) { setState('missing'); return; }
-      setProduct(p.data as Product);
-      setZones((z.data ?? []) as Zone[]);
+      if (!active) return;
+      const savedProduct = p.data ?? (p.error ? await readCachedProduct(slug).catch(() => null) : null);
+      if (!savedProduct) { setState(p.error ? 'offline' : 'missing'); return; }
+      const savedZones = z.data ?? await readCachedZones().catch(() => []);
+      void cacheProducts([savedProduct as Product]).catch(() => {});
+      if (z.data) void cacheZones(z.data as Zone[]).catch(() => {});
+      setProduct(savedProduct as Product);
+      setZones(savedZones as Zone[]);
       setState('ready');
-      document.title = `${(p.data as Product).name} — Yéex Ñàkk`;
-    })();
+      document.title = `${(savedProduct as Product).name} — Yéex Ñàkk`;
+    };
+    void load();
+    const onOnline = () => { setOnline(true); void load(); };
+    const onOffline = () => setOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => { active = false; window.removeEventListener('online', onOnline); window.removeEventListener('offline', onOffline); };
   }, [slug]);
+
+  useEffect(() => {
+    if (done?.status !== 'pending') return;
+    const id = done.id;
+    const onResult = (event: Event) => {
+      const detail = (event as CustomEvent<{ id: string; status: string; result?: SentOrder; message?: string }>).detail;
+      if (detail.id !== id) return;
+      if (detail.status === 'sent' && detail.result) setDone({ status: 'sent', ref: detail.result.ref, total: detail.result.total });
+      else if (detail.status === 'rejected') setDone({ status: 'rejected', message: detail.message ?? 'La commande doit être corrigée avant envoi.' });
+    };
+    window.addEventListener(OUTBOX_RESULT, onResult);
+    signalOutboxChanged();
+    void registerOrderBackgroundSync();
+    return () => window.removeEventListener(OUTBOX_RESULT, onResult);
+  }, [done]);
 
   const available = product ? Math.max(0, product.stock - product.reserved) : 0;
   const zone = zones.find((z) => z.id === form.zone);
@@ -78,19 +108,38 @@ export default function ProductPage() {
     if (!product) return;
     setSending(true);
     setError(null);
-    const { data, error } = await supabase.rpc('place_order', {
+    const requestId = crypto.randomUUID();
+    const payload: OrderPayload = {
       p_slug: product.slug, p_quantity: qty, p_name: form.name, p_phone: form.phone,
       p_zone_id: form.zone === OTHER ? null : form.zone, p_zone_other: form.zone === OTHER ? form.zoneOther : null,
       p_landmark: form.landmark, p_message: form.message, p_source: source,
-    });
-    setSending(false);
-    if (error) { setConfirming(false); setError(errorMessage(error)); return; }
-    setConfirming(false);
-    setDone(data as { ref: string; total: number });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    const keepOffline = async () => {
+      const id = await queueOrder(payload, product.name, subtotal + fee, requestId);
+      setConfirming(false);
+      setDone({ status: 'pending', id, total: subtotal + fee });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    try {
+      if (!navigator.onLine) { await keepOffline(); return; }
+      const { data, error } = await supabase.rpc('place_order', { ...payload, p_client_request_id: requestId });
+      if (error) {
+        if (isNetworkError(error)) { await keepOffline(); return; }
+        setConfirming(false); setError(errorMessage(error)); return;
+      }
+      setConfirming(false);
+      setDone({ status: 'sent', ...(data as SentOrder) });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (e) {
+      setError(isNetworkError(e)
+        ? 'Impossible d’enregistrer la commande sur cet appareil. Réessaie quand le réseau est revenu.'
+        : !navigator.onLine ? 'Le stockage hors connexion de cet appareil est indisponible. Réessaie avec une connexion.'
+        : errorMessage(e));
+    } finally { setSending(false); }
   }
 
   if (state === 'loading') return <PublicLayout><div className="wrap empty">Chargement…</div></PublicLayout>;
+  if (state === 'offline') return <PublicLayout><div className="wrap empty" style={{ minHeight: '50vh' }}><b>Ce produit n’est pas encore disponible hors connexion</b><p>Ouvre cette page une fois avec une connexion internet pour enregistrer ses informations sur cet appareil.</p><Link className="btn btn-primary" to="/">Retour à la boutique</Link></div></PublicLayout>;
   if (state === 'missing' || !product) {
     return (
       <PublicLayout>
@@ -107,17 +156,35 @@ export default function ProductPage() {
     return (
       <PublicLayout>
         <div className="wrap" style={{ paddingBlock: 28 }}>
-          <div className="panel thanks">
-            <div className="check"><Icon name="check" size={34} /></div>
-            <h1 style={{ fontStyle: 'italic', fontWeight: 800, fontSize: 26, color: 'var(--violet)', fontFamily: 'var(--display)' }}>Merci, c'est noté !</h1>
-            <span className="ref">Commande {done.ref}</span>
-            <p>On t'appelle dans les <b>30 minutes</b> au <b>{fmtPhone(normalizePhone(form.phone) ?? form.phone)}</b> pour confirmer ta commande.</p>
-            <p className="muted">Rien à payer maintenant. Tu paies <b>{fcfa(done.total)}</b> au livreur, en espèces, Wave ou Orange Money.</p>
-            {settings.whatsapp && <a className="btn btn-ok btn-block" href={waLink(settings.whatsapp, `Bonjour Yéex Ñàkk, je viens de passer la commande ${done.ref} (${product.name}).`)} target="_blank" rel="noreferrer">
-              <Icon name="wa" /> Écrire sur WhatsApp
-            </a>}
-            <Link className="btn btn-ghost btn-block" to="/">Voir les autres offres</Link>
-          </div>
+          {done.status === 'pending' ? (
+            <div className="panel thanks">
+              <div className="check" style={{ background: 'var(--lavande)', color: 'var(--violet)' }}><Icon name="clock" size={34} /></div>
+              <h1 style={{ fontStyle: 'italic', fontWeight: 800, fontSize: 26, color: 'var(--violet)', fontFamily: 'var(--display)' }}>Commande en attente de connexion</h1>
+              <span className="ref">Enregistrée sur cet appareil · envoi automatique en attente</span>
+              <p>La boutique n’a pas encore reçu cette commande. Dès que le réseau revient, l’application l’enverra automatiquement. Si la synchronisation en arrière-plan n’est pas prise en charge, elle partira à la prochaine ouverture avec internet.</p>
+              <p className="muted">Le stock et le montant final seront vérifiés au moment de l’envoi. Cette commande n’est pas encore confirmée.</p>
+              <Link className="btn btn-ghost btn-block" to="/">Retour à la boutique</Link>
+            </div>
+          ) : done.status === 'rejected' ? (
+            <div className="panel thanks">
+              <h1 style={{ fontStyle: 'italic', fontWeight: 800, fontSize: 26, color: 'var(--violet)', fontFamily: 'var(--display)' }}>Commande non transmise</h1>
+              <div className="alert alert-ko">{done.message}</div>
+              <p>Vérifie les informations puis réessaie. Rien n’a été confirmé auprès de la boutique.</p>
+              <button className="btn btn-primary btn-block" onClick={() => setDone(null)}>Reprendre le formulaire</button>
+            </div>
+          ) : (
+            <div className="panel thanks">
+              <div className="check"><Icon name="check" size={34} /></div>
+              <h1 style={{ fontStyle: 'italic', fontWeight: 800, fontSize: 26, color: 'var(--violet)', fontFamily: 'var(--display)' }}>Merci, c'est noté !</h1>
+              <span className="ref">Commande {done.ref}</span>
+              <p>On t'appelle dans les <b>30 minutes</b> au <b>{fmtPhone(normalizePhone(form.phone) ?? form.phone)}</b> pour confirmer ta commande.</p>
+              <p className="muted">Rien à payer maintenant. Tu paies <b>{fcfa(done.total)}</b> au livreur, en espèces, Wave ou Orange Money.</p>
+              {settings.whatsapp && <a className="btn btn-ok btn-block" href={waLink(settings.whatsapp, `Bonjour Yéex Ñàkk, je viens de passer la commande ${done.ref} (${product.name}).`)} target="_blank" rel="noreferrer">
+                <Icon name="wa" /> Écrire sur WhatsApp
+              </a>}
+              <Link className="btn btn-ghost btn-block" to="/">Voir les autres offres</Link>
+            </div>
+          )}
         </div>
       </PublicLayout>
     );
@@ -228,8 +295,8 @@ export default function ProductPage() {
 
               <div className="sum tab">
                 <div><span>{product.name} × {qty}</span><span>{fcfa(subtotal)}</span></div>
-                <div><span>Livraison</span><span>{form.zone === OTHER ? 'à confirmer' : zone ? fcfa(fee) : '—'}</span></div>
-                <div className="tot"><span>À payer à la livraison</span><span>{fcfa(subtotal + fee)}</span></div>
+                <div><span>Livraison</span><span>{form.zone === OTHER ? 'à confirmer par téléphone' : zone ? fcfa(fee) : '—'}</span></div>
+                <div className="tot"><span>{form.zone === OTHER ? 'Montant final' : form.zone ? 'À payer à la livraison' : 'Montant final'}</span><span>{form.zone === OTHER ? 'À confirmer par téléphone' : form.zone ? fcfa(subtotal + fee) : 'Choisis un quartier'}</span></div>
               </div>
 
               {error && <div className="alert alert-ko" role="alert">{error}</div>}
@@ -279,11 +346,13 @@ export default function ProductPage() {
             <div><span>Quantité</span><b>{qty}</b></div>
             <div><span>Livraison à</span><b style={{ textAlign: 'right' }}>{form.zone === OTHER ? form.zoneOther : zone?.name}</b></div>
             <div><span>Téléphone</span><b>{fmtPhone(normalizePhone(form.phone) ?? '')}</b></div>
-            <div className="tot"><span>À payer à la livraison</span><span>{fcfa(subtotal + fee)}{form.zone === OTHER ? ' + livraison' : ''}</span></div>
+            <div className="tot"><span>{form.zone === OTHER ? 'Montant final' : 'À payer à la livraison'}</span><span>{form.zone === OTHER ? 'À confirmer par téléphone' : fcfa(subtotal + fee)}</span></div>
           </div>
-          <p className="small muted">En confirmant, ta commande est envoyée. On t'appelle ensuite pour organiser la livraison.</p>
+          <p className="small muted">{online && navigator.onLine
+            ? "En confirmant, ta commande est envoyée à la boutique. On t'appelle ensuite pour organiser la livraison."
+            : "Tu es hors connexion. La commande sera conservée sur cet appareil, puis envoyée automatiquement au retour du réseau. Elle n'est pas encore reçue par la boutique."}</p>
           <button className="btn btn-buy btn-block" onClick={send} disabled={sending} style={{ minHeight: 54 }}>
-            {sending ? 'Envoi…' : 'Oui, je confirme ma commande'}
+            {sending ? 'Envoi…' : online && navigator.onLine ? 'Oui, je confirme ma commande' : 'Enregistrer en attente'}
           </button>
           <button className="btn btn-ghost btn-block" onClick={() => setConfirming(false)} disabled={sending}>Non, revenir</button>
         </Modal>

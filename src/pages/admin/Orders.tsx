@@ -110,6 +110,8 @@ function OrderDetail({ o, team, onClose, onChange }: { o: Order; team: Profile[]
         <div><span>Frais de livraison</span><span>{fcfa(o.delivery_fee)}</span></div>
         <div className="tot"><span>Total</span><span>{fcfa(o.total)}</span></div>
         {o.payment_method && <div><span>Payé par</span><b>{PAYMENT_LABEL[o.payment_method]}</b></div>}
+        {o.status === 'livree' && o.driver_id && <div><span>Remise à la boutique</span><b>{o.cash_remitted_at ? `${fcfa(o.cash_remitted_amount ?? 0)} · ${new Date(o.cash_remitted_at).toLocaleString('fr-FR')}` : `À récupérer · ${fcfa(o.total)}`}</b></div>}
+        {o.cash_remittance_note && <div><span>Note de caisse</span><b>{o.cash_remittance_note}</b></div>}
         {o.cancel_reason && <div><span>Motif d'annulation</span><b>{o.cancel_reason}</b></div>}
       </div>
       {o.message && <div className="msg" style={{ fontSize: 14, padding: '10px 12px', borderLeft: '3px solid var(--orange)', background: '#FFF8F1' }}>« {o.message} »</div>}

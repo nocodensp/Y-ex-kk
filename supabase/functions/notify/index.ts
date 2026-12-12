@@ -75,6 +75,10 @@ Deno.serve(async (req) => {
       const keys = await vapidKeys();
       return json({ publicKey: await webpush.exportApplicationServerKey(keys) });
     }
+    const expected = Deno.env.get('NOTIFY_WEBHOOK_SECRET');
+    if (!expected || req.headers.get('x-notify-secret') !== expected) {
+      return json({ error: 'unauthorized' }, 401);
+    }
     const { order_id } = await req.json();
     if (!order_id) return json({ error: 'order_id manquant' }, 400);
     const { data: o } = await sb.from('orders').select('*').eq('id', order_id).maybeSingle();

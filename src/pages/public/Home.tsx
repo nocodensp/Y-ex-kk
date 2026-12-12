@@ -5,6 +5,8 @@ import { fcfa } from '../../lib/format';
 import { FlashBadge, Icon } from '../../components/ui';
 import { PublicLayout } from './PublicLayout';
 import { offerOf } from '../../lib/price';
+import { productSearchScore } from '../../lib/categories';
+import { cacheProducts, readCachedProducts } from '../../lib/publicCatalogCache';
 
 /** La boutique : tous les produits en ligne, filtrables par catégorie. C'est le lien à mettre sur Facebook. */
 export default function Home() {
@@ -13,11 +15,27 @@ export default function Home() {
   const cat = params.get('categorie') ?? '';
   const [q, setQ] = useState('');
   const [products, setProducts] = useState<Product[] | null>(null);
+  const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
     document.title = 'Yéex Ñàkk — Ventes flash à Dakar';
-    supabase.from('products').select('*').eq('active', true).order('created_at', { ascending: false })
-      .then(({ data }) => setProducts((data ?? []) as Product[]));
+    let active = true;
+    const load = async () => {
+      const { data, error } = await supabase.from('products').select('*').eq('active', true).order('created_at', { ascending: false });
+      if (!active) return;
+      if (error && !data) {
+        const cached = await readCachedProducts().catch(() => []);
+        if (!active) return;
+        if (cached.length) { setProducts(cached); setLoadError(false); }
+        else { setLoadError(true); setProducts([]); }
+        return;
+      }
+      void cacheProducts((data ?? []) as Product[]).catch(() => {});
+      setLoadError(false); setProducts((data ?? []) as Product[]);
+    };
+    void load();
+    window.addEventListener('online', load);
+    return () => { active = false; window.removeEventListener('online', load); };
   }, []);
 
   const now = Date.now();
@@ -32,9 +50,12 @@ export default function Home() {
     return [...m.entries()].sort((a, b) => b[1] - a[1]);
   }, [live]);
 
-  const needle = q.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-  const shown = live.filter((p) => (!cat || p.category === cat)
-    && (!needle || `${p.name} ${p.category}`.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(needle)));
+  const shown = useMemo(() => live
+    .filter((p) => !cat || p.category === cat)
+    .map((p) => ({ product: p, score: productSearchScore(p, q) }))
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .map((x) => x.product), [live, cat, q]);
 
   function pick(c: string) {
     const next = new URLSearchParams(params);
@@ -55,23 +76,28 @@ export default function Home() {
 
       <div className="shopbar">
         <div className="wrap stack" style={{ gap: 10, paddingBlock: 12 }}>
-          <label className="search">
+          <div className="shop-tools">
+          <label className="field shop-search-field">
+            <span>Que cherchez-vous ?</span>
+            <div className="search">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un produit" aria-label="Rechercher un produit" />
-          </label>
-          {categories.length > 1 && (
-            <div className="cats" role="tablist" aria-label="Catégories">
-              <button role="tab" aria-selected={!cat} className={`chip ${!cat ? 'on' : ''}`} onClick={() => pick('')}>Tout <span className="n">{live.length}</span></button>
-              {categories.map(([c, n]) => (
-                <button key={c} role="tab" aria-selected={cat === c} className={`chip ${cat === c ? 'on' : ''}`} onClick={() => pick(c)}>{c} <span className="n">{n}</span></button>
-              ))}
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ex. téléphone, frigo, robe…" aria-label="Que cherchez-vous ?" />
             </div>
-          )}
+          </label>
+          <label className="field shop-category-field"><span>Filtrer par catégorie</span>
+            <select className="select" value={cat} onChange={(e) => pick(e.target.value)} aria-label="Filtrer par catégorie">
+              <option value="">Toutes les catégories ({live.length})</option>
+              {categories.map(([c, n]) => <option key={c} value={c}>{c} ({n})</option>)}
+            </select>
+          </label>
+          </div>
         </div>
       </div>
 
       <div className="wrap" style={{ paddingBlock: '16px 40px' }}>
-        {products === null ? <div className="empty">Chargement…</div> : live.length === 0 ? (
+        {products === null ? <div className="empty">Chargement…</div> : loadError ? (
+          <div className="empty"><b>Catalogue indisponible hors connexion</b><p>Ce catalogue n’a pas encore été chargé sur cet appareil. Connecte-toi une première fois puis réessaie.</p></div>
+        ) : live.length === 0 ? (
           <div className="empty"><b>Pas de vente en cours</b><p>La prochaine vente flash arrive bientôt. Reste connecté !</p></div>
         ) : shown.length === 0 ? (
           <div className="empty"><b>Aucun produit trouvé</b><button className="btn btn-ghost btn-sm" onClick={() => { setQ(''); pick(''); }}>Voir tous les produits</button></div>

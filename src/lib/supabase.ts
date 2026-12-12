@@ -4,6 +4,8 @@ const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 
 export const isConfigured = Boolean(url && key && !url.includes('xxxx'));
+export const publicSupabaseUrl = url ?? '';
+export const publicSupabaseAnonKey = key ?? '';
 
 export const supabase = createClient(url || 'http://localhost', key || 'missing', {
   auth: { persistSession: true, autoRefreshToken: true },
@@ -32,6 +34,8 @@ export interface Order {
   payment_method: string | null; agent_id: string | null; driver_id: string | null;
   confirmed_at: string | null; delivered_at: string | null; created_at: string; updated_at: string;
   driver_fee_paid_at: string | null; driver_fee_paid_by: string | null;
+  cash_remitted_amount: number | null; cash_remitted_at: string | null; cash_remitted_by: string | null; cash_remittance_note: string | null;
+  call_claimed_by: string | null; call_claimed_at: string | null;
 }
 
 export interface Profile {
@@ -60,6 +64,11 @@ const ERRORS: Record<string, string> = {
   LIVRAISON_NON_REGLEE: 'Seule une livraison terminée et attribuée peut être réglée.',
   PROPRIETAIRE_PROTEGE: "Le compte de l'administrateur principal ne peut être ni supprimé, ni désactivé, ni limité.",
   FRAIS_INVALIDES: 'Frais de livraison invalides.',
+  APPEL_DEJA_PRIS: 'Cette commande est déjà prise en charge par un autre membre. Actualise la liste.',
+  APPEL_NON_RESERVE: 'Prends en charge cet appel avant de le traiter.',
+  ECART_CAISSE_JUSTIFICATION: 'Indique une explication pour la différence de caisse.',
+  CAISSE_DEJA_VERSEE: 'Cette remise a déjà été enregistrée. Actualise la page.',
+  MONTANT_CAISSE_INVALIDE: 'Le montant remis est invalide.',
   RESERVE_PROPRIETAIRE: "Seul l'administrateur principal peut donner le droit de gérer l'équipe.",
 };
 

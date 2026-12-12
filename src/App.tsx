@@ -9,6 +9,7 @@ import Calls from './pages/staff/Calls';
 import Deliveries from './pages/staff/Deliveries';
 import { StaffLayout } from './pages/staff/StaffLayout';
 import { PwaInstallPrompt } from './components/PwaInstallPrompt';
+import { OfflineSupport } from './components/OfflineSupport';
 import Dashboard from './pages/admin/Dashboard';
 import Orders from './pages/admin/Orders';
 import Products from './pages/admin/Products';
@@ -33,6 +34,7 @@ export default function App() {
   return (
     <>
       <PwaInstallPrompt />
+      <OfflineSupport />
       <AuthProvider>
         <BrowserRouter>
           <Routes>
