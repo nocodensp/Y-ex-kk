@@ -7,6 +7,7 @@ import { PublicLayout } from './PublicLayout';
 import { offerOf } from '../../lib/price';
 import { productSearchScore } from '../../lib/categories';
 import { cacheProducts, readCachedProducts } from '../../lib/publicCatalogCache';
+import { trackStoreEvent } from '../../lib/storeAnalytics';
 
 /** La boutique : tous les produits en ligne, filtrables par catégorie. C'est le lien à mettre sur Facebook. */
 export default function Home() {
@@ -19,6 +20,7 @@ export default function Home() {
 
   useEffect(() => {
     document.title = 'Yéex Ñàkk — Ventes flash à Dakar';
+    trackStoreEvent('page_view');
     let active = true;
     const load = async () => {
       const { data, error } = await supabase.from('products').select('*').eq('active', true).order('created_at', { ascending: false });
@@ -108,7 +110,7 @@ export default function Home() {
               const of = offerOf(p, now);
               const off = of.discount;
               return (
-                <Link key={p.id} to={`/p/${p.slug}${src ? `?src=${encodeURIComponent(src)}` : ''}`} className={`pcard ${left <= 0 ? 'out' : ''}`}>
+                <Link key={p.id} to={`/p/${p.slug}${src ? `?src=${encodeURIComponent(src)}` : ''}`} onClick={() => trackStoreEvent('product_click', p.slug)} className={`pcard ${left <= 0 ? 'out' : ''}`}>
                   <div className="ph">
                     {p.photos[0] ? <img src={p.photos[0]} alt="" loading="lazy" /> : <span className="muted small">Photo à venir</span>}
                     {of.flashLive && left > 0 && <span className="tl"><FlashBadge /></span>}

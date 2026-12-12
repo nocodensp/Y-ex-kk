@@ -12,6 +12,8 @@ export default function Products() {
   const [edit, setEdit] = useState<Product | 'new' | null>(null);
   const [share, setShare] = useState<Product | null>(null);
   const [shopShare, setShopShare] = useState(false);
+  const [excelBusy, setExcelBusy] = useState(false);
+  const [excelFeedback, setExcelFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
   const load = () => supabase.from('products').select('*').order('created_at', { ascending: false })
     .then(({ data }) => setList((data ?? []) as Product[]));
@@ -21,15 +23,53 @@ export default function Products() {
     return () => { supabase.removeChannel(ch); };
   }, []);
 
+  async function templateExcel() {
+    setExcelBusy(true); setExcelFeedback(null);
+    try { const excel = await import('../../lib/productExcel'); await excel.downloadProductTemplate(); }
+    catch (e) { setExcelFeedback({ ok: false, text: (e as Error).message || 'Le modèle Excel n’a pas pu être créé.' }); }
+    finally { setExcelBusy(false); }
+  }
+
+  async function exportExcel() {
+    if (!list?.length) return;
+    setExcelBusy(true); setExcelFeedback(null);
+    try { const excel = await import('../../lib/productExcel'); await excel.exportProducts(list); }
+    catch (e) { setExcelFeedback({ ok: false, text: (e as Error).message || 'L’export Excel a échoué.' }); }
+    finally { setExcelBusy(false); }
+  }
+
+  async function importExcel(file: File) {
+    if (!/\.xlsx?$/i.test(file.name)) { setExcelFeedback({ ok: false, text: 'Choisis un fichier Excel .xlsx ou .xls.' }); return; }
+    setExcelBusy(true); setExcelFeedback(null);
+    try {
+      const excel = await import('../../lib/productExcel');
+      const rows = await excel.readProductsWorkbook(file, (list ?? []).map((p) => p.slug));
+      const { error } = await supabase.from('products').insert(rows);
+      if (error) throw new Error(errorMessage(error));
+      setExcelFeedback({ ok: true, text: `${rows.length} produit${rows.length > 1 ? 's' : ''} importé${rows.length > 1 ? 's' : ''} en brouillon. Ajoute une photo et coche « Visible en ligne » dans Modifier pour publier.` });
+      await load();
+    } catch (e) {
+      setExcelFeedback({ ok: false, text: (e as Error).message || 'L’import Excel a échoué.' });
+    } finally { setExcelBusy(false); }
+  }
+
   return (
     <>
       <div className="page-head">
         <h1>Produits et stock</h1>
-        <div className="row">
+        <div className="row product-actions">
           <button className="btn btn-soft btn-sm" onClick={() => setShopShare(true)}><Icon name="copy" size={16} /> Lien de la boutique</button>
+          <button className="btn btn-soft btn-sm" onClick={templateExcel} disabled={excelBusy}>Modèle Excel</button>
+          <button className="btn btn-soft btn-sm" onClick={exportExcel} disabled={excelBusy || !list?.length}>Exporter Excel</button>
+          <label className={`btn btn-soft btn-sm ${excelBusy ? 'is-disabled' : ''}`}>
+            {excelBusy ? 'Import…' : 'Importer Excel'}
+            <input type="file" accept=".xlsx,.xls" hidden disabled={excelBusy} onChange={(e) => { const file = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (file) void importExcel(file); }} />
+          </label>
           <button className="btn btn-buy btn-sm" onClick={() => setEdit('new')}><Icon name="plus" /> Nouveau produit</button>
         </div>
       </div>
+      {excelFeedback && <div className={`alert ${excelFeedback.ok ? 'alert-ok' : 'alert-ko'} product-excel-feedback`} role="status">{excelFeedback.text}</div>}
+      <p className="product-excel-help small muted">Télécharge le modèle vierge ou exporte le catalogue, puis importe le classeur rempli. Les produits arrivent en brouillon ; les photos sont facultatives à l’import (4 URL maximum) et peuvent être ajoutées depuis « Modifier » avant publication.</p>
       {!list ? <Spinner /> : list.length === 0 ? (
         <div className="card"><Empty title="Aucun produit">Ajoute ton premier produit pour obtenir son lien de commande.</Empty></div>
       ) : (
@@ -131,20 +171,28 @@ function Editor({ product, categories, onClose, onSaved }: { product: Product | 
   const [photos, setPhotos] = useState<string[]>(product?.photos ?? []);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [photoNotice, setPhotoNotice] = useState<string | null>(null);
 
   async function upload(files: FileList | null) {
     if (!files?.length) return;
+    const remaining = Math.max(0, 4 - photos.length);
+    if (!remaining) { setErr('Quatre photos maximum par produit. Retire une photo avant d’en ajouter une autre.'); return; }
+    const selected = Array.from(files);
+    const batch = selected.slice(0, remaining);
+    const added: string[] = [];
     setBusy(true); setErr(null);
     try {
       const folder = slug || slugify(name) || 'produit';
-      for (const f of Array.from(files).slice(0, 6)) {
+      for (const f of batch) {
         const blob = await compress(f);
         const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.jpg`;
         const { error } = await supabase.storage.from('produits').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
         if (error) throw error;
-        setPhotos((p) => [...p, supabase.storage.from('produits').getPublicUrl(path).data.publicUrl]);
+        added.push(supabase.storage.from('produits').getPublicUrl(path).data.publicUrl);
       }
-    } catch (e) { setErr(errorMessage(e)); } finally { setBusy(false); }
+      if (selected.length > remaining) setPhotoNotice(`Quatre photos maximum : les ${remaining} premières ont été ajoutées.`);
+    } catch (e) { setErr(errorMessage(e)); }
+    finally { if (added.length) setPhotos((p) => [...p, ...added]); setBusy(false); }
   }
 
   async function save(e: FormEvent) {
@@ -159,6 +207,8 @@ function Editor({ product, categories, onClose, onSaved }: { product: Product | 
       flash_ends_at: flash ? new Date(flash).toISOString() : null, active, photos,
     };
     if (!row.name || !Number.isFinite(row.price) || row.price < 0) { setErr('Indique au moins le nom et le prix.'); return; }
+    if (photos.length === 0 && active) { setErr('Ajoute au moins une photo avant de publier le produit.'); return; }
+    if (photos.length > 4) { setErr('Quatre photos maximum par produit. Retire les photos en trop avant d’enregistrer.'); return; }
     if (row.video_url && !toEmbed(row.video_url)) { setErr('Lien vidéo non reconnu : colle le lien d\'une vidéo Facebook, YouTube, TikTok ou Instagram.'); return; }
     if (product && row.stock < product.reserved) { setErr(`Le stock ne peut pas être inférieur aux ${product.reserved} pièce(s) réservée(s) par des commandes en cours.`); return; }
     setBusy(true);
@@ -172,8 +222,9 @@ function Editor({ product, categories, onClose, onSaved }: { product: Product | 
 
   return (
     <Modal label={product ? 'Modifier le produit' : 'Nouveau produit'} onClose={onClose} wide>
-      <form className="stack" onSubmit={save}>
-        <h2>{product ? 'Modifier le produit' : 'Nouveau produit'}</h2>
+      <form className="product-editor-form" onSubmit={save}>
+        <h2 className="product-editor-title">{product ? 'Modifier le produit' : 'Nouveau produit'}</h2>
+        <div className="stack product-editor-body">
         <label className="field"><span>Nom du produit</span>
           <input className="input" value={name} onChange={(e) => { setName(e.target.value); if (!product) setSlug(slugify(e.target.value)); }} required placeholder="Ventilateur sur pied 16 pouces" />
         </label>
@@ -186,7 +237,7 @@ function Editor({ product, categories, onClose, onSaved }: { product: Product | 
           <input className="input" value={slug} onChange={(e) => setSlug(slugify(e.target.value))} placeholder="ventilateur-16" />
           <small>yeexnakk…/p/{slug || '…'}</small>
         </label>
-        <div className="grid2" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
+        <div className="grid2 product-price-grid">
           <label className="field"><span>Prix de vente (F CFA)</span><input className="input" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ''))} required /></label>
           <label className="field"><span>Prix barré (facultatif)</span><input className="input" inputMode="numeric" value={oldPrice} onChange={(e) => setOldPrice(e.target.value.replace(/\D/g, ''))} /></label>
           <label className="field"><span>Stock total</span><input className="input" inputMode="numeric" value={stock} onChange={(e) => setStock(e.target.value.replace(/\D/g, ''))} /></label>
@@ -219,25 +270,31 @@ function Editor({ product, categories, onClose, onSaved }: { product: Product | 
           <small>Colle le lien d'une vidéo déjà publiée sur Facebook, YouTube, TikTok ou Instagram. Elle se lit directement sur la page du produit ; rien n'est stocké dans la base.</small>
           {video.trim() && <small style={{ color: toEmbed(video) ? 'var(--ok)' : 'var(--ko)' }}>{toEmbed(video) ? `Vidéo ${toEmbed(video)!.platform} reconnue` : 'Lien non reconnu'}</small>}
         </label>
-        <div className="field"><span>Photos</span>
+        <div className="field"><span>Photos <b className="required-mark">· obligatoire pour publier</b></span>
           <div className="row">
             {photos.map((src) => (
               <div key={src} style={{ position: 'relative' }}>
                 <img className="prod-thumb" src={src} alt="" style={{ width: 72, height: 72 }} />
-                <button type="button" aria-label="Retirer la photo" onClick={() => setPhotos((p) => p.filter((x) => x !== src))}
+                <button type="button" aria-label="Retirer la photo" disabled={busy} onClick={() => setPhotos((p) => p.filter((x) => x !== src))}
                   style={{ position: 'absolute', top: -6, right: -6, width: 24, height: 24, borderRadius: '50%', border: 0, background: 'var(--ko)', color: '#fff', cursor: 'pointer' }}>×</button>
               </div>
             ))}
-            <label className="btn btn-soft btn-sm" style={{ cursor: 'pointer' }}>
-              + Ajouter<input type="file" accept="image/*" multiple hidden onChange={(e) => upload(e.target.files)} />
-            </label>
+            {photos.length < 4
+              ? <label className={`btn btn-soft btn-sm ${busy ? 'is-disabled' : ''}`} style={{ cursor: busy ? 'not-allowed' : 'pointer' }}>
+                  + Ajouter<input type="file" accept="image/*" multiple hidden disabled={busy} onChange={(e) => { void upload(e.currentTarget.files); e.currentTarget.value = ''; }} />
+                </label>
+              : <span className="small muted">Maximum atteint</span>}
           </div>
-          <small>La première photo est la photo principale. Fond lavande uni, produit centré.</small>
+          <small>{photos.length}/4 photo(s). Il faut au moins une photo pour publier. La première est la photo principale.</small>
+          {photoNotice && <small className="muted" role="status">{photoNotice}</small>}
         </div>
         <label className="row small" style={{ gap: 8 }}><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} /> Visible en ligne</label>
         {err && <div className="alert alert-ko">{err}</div>}
-        <button className="btn btn-primary btn-block" disabled={busy}>{busy ? 'Un instant…' : 'Enregistrer'}</button>
-        <button type="button" className="btn btn-ghost btn-block" onClick={onClose}>Annuler</button>
+        </div>
+        <div className="product-form-actions">
+          <button className="btn btn-primary btn-block" disabled={busy}>{busy ? 'Un instant…' : 'Enregistrer'}</button>
+          <button type="button" className="btn btn-ghost btn-block" onClick={onClose}>Annuler</button>
+        </div>
       </form>
     </Modal>
   );

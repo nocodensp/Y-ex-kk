@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import type { OrderStatus } from '../lib/supabase';
 import { STATUS_LABEL } from '../lib/format';
 
@@ -72,18 +73,41 @@ export function StockMeter({ available, total }: { available: number; total: num
 }
 
 export function Modal({ children, onClose, label, wide = false }: { children: ReactNode; onClose: () => void; label: string; wide?: boolean }) {
+  const overlayRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', k);
     const prev = document.body.style.overflow; document.body.style.overflow = 'hidden';
-    return () => { window.removeEventListener('keydown', k); document.body.style.overflow = prev; };
+    const viewport = window.visualViewport;
+    const updateViewport = () => {
+      const overlay = overlayRef.current;
+      if (!overlay) return;
+      overlay.style.setProperty('--modal-visible-height', `${viewport?.height ?? window.innerHeight}px`);
+      overlay.style.setProperty('--modal-visible-top', `${viewport?.offsetTop ?? 0}px`);
+    };
+    updateViewport();
+    window.addEventListener('resize', updateViewport);
+    window.addEventListener('orientationchange', updateViewport);
+    viewport?.addEventListener('resize', updateViewport);
+    viewport?.addEventListener('scroll', updateViewport);
+    return () => {
+      window.removeEventListener('keydown', k);
+      window.removeEventListener('resize', updateViewport);
+      window.removeEventListener('orientationchange', updateViewport);
+      viewport?.removeEventListener('resize', updateViewport);
+      viewport?.removeEventListener('scroll', updateViewport);
+      document.body.style.overflow = prev;
+    };
   }, [onClose]);
   return (
-    <div className="overlay" onClick={onClose}>
-      <div className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()}>
-        {children}
-      </div>
-    </div>
+    createPortal(
+      <div className="overlay" ref={overlayRef} onClick={onClose}>
+        <div className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()}>
+          {children}
+        </div>
+      </div>,
+      document.body,
+    )
   );
 }
 

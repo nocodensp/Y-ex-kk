@@ -9,6 +9,7 @@ import { toEmbed } from '../../lib/video';
 import { offerOf } from '../../lib/price';
 import { isNetworkError, OUTBOX_RESULT, queueOrder, registerOrderBackgroundSync, signalOutboxChanged, type OrderPayload, type SentOrder } from '../../lib/offlineOrders';
 import { cacheProducts, cacheZones, readCachedProduct, readCachedZones } from '../../lib/publicCatalogCache';
+import { trackStoreEvent } from '../../lib/storeAnalytics';
 
 const OTHER = '__autre__';
 
@@ -37,6 +38,7 @@ export default function ProductPage() {
   const settings = useSettings();
 
   useEffect(() => {
+    trackStoreEvent('page_view', slug);
     let active = true;
     const load = async () => {
       const [p, z] = await Promise.all([
