@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { supabase, errorMessage, type Order } from '../../lib/supabase';
 import { useOrders } from '../../lib/useOrders';
 import { useAuth } from '../../lib/auth';
-import { fcfa, PAYMENT_LABEL, phone as fmtPhone, startOfToday, telLink, waLink } from '../../lib/format';
+import { fcfa, itemsLabel, PAYMENT_LABEL, phone as fmtPhone, startOfToday, telLink, waLink } from '../../lib/format';
 import { Empty, Icon, Modal, Spinner, StatusPill } from '../../components/ui';
 
 const FAIL_REASONS = ['Client injoignable', 'Client absent', 'Refus du produit', 'Pas d\'argent sur place', 'Reporté à plus tard', 'Adresse introuvable'];
@@ -58,7 +58,7 @@ export default function Deliveries() {
           <div className="stack" style={{ marginTop: 10 }}>
             {done.map((o) => (
               <div key={o.id} className="row small" style={{ justifyContent: 'space-between' }}>
-                <span>{o.customer_name} · {o.product_name} × {o.quantity} · {o.zone_label}</span>
+                <span>{o.customer_name} · {itemsLabel(o)} · {o.zone_label}</span>
                 <span className="tab"><b>{fcfa(o.total)}</b> encaissés · {o.cash_remitted_at ? 'remis à la boutique' : 'à remettre'} · <b>{fcfa(o.delivery_fee)}</b> frais · {o.driver_fee_paid_at ? 'réglés' : 'à recevoir'} · {PAYMENT_LABEL[o.payment_method ?? ''] ?? ''}</span>
               </div>
             ))}
@@ -102,7 +102,7 @@ function DeliveryCard({ o, onDone }: { o: Order; onDone: () => void }) {
         </div>
         <StatusPill status={o.status} />
       </div>
-      <div className="prod"><span>{o.product_name} × {o.quantity}</span><b>À encaisser : {fcfa(o.total)}</b></div>
+      <div className="prod"><span>{itemsLabel(o)}</span><b>À encaisser : {fcfa(o.total)}</b></div>
       <div className="small alert alert-warn"><b>{fcfa(o.delivery_fee)}</b> de frais de livraison pour {o.zone_label} te reviennent une fois la commande livrée.</div>
       {o.landmark && <div className="meta" style={{ display: 'flex', gap: 6 }}><Icon name="pin" size={16} /><span>{o.landmark}</span></div>}
       {o.message && <div className="msg">« {o.message} »</div>}

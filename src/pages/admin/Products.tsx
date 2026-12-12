@@ -90,6 +90,7 @@ export default function Products() {
                     <td data-label="Réservé" className="tab">{p.reserved}</td>
                     <td data-label="Disponible" className="tab"><b style={{ color: avail <= p.low_stock_alert ? 'var(--ko)' : 'var(--ok)' }}>{avail}</b></td>
                     <td data-label="État">{!p.active ? <span className="pill st-annulee">Masqué</span>
+                      : p.availability === 'bientot' ? <span className="pill st-precommande">Bientôt dispo · réservations</span>
                       : p.flash_ends_at && new Date(p.flash_ends_at) < new Date() ? <span className="pill st-echec">Vente terminée</span>
                       : avail <= 0 ? <span className="pill st-echec">Épuisé</span> : <span className="pill st-livree">En ligne</span>}</td>
                     <td className="acts"><div className="row" style={{ flexWrap: 'nowrap' }}>
@@ -159,6 +160,16 @@ function Editor({ product, categories, onClose, onSaved }: { product: Product | 
   const [category, setCategory] = useState(product?.category ?? '');
   const [video, setVideo] = useState(product?.video_url ?? '');
   const [endAction, setEndAction] = useState<'fermer' | 'prix_normal'>(product?.flash_end_action ?? 'fermer');
+  const [availability, setAvailability] = useState<'disponible' | 'bientot'>(product?.availability ?? 'disponible');
+  const [expectedDate, setExpectedDate] = useState(product?.expected_date ?? '');
+  const [expectedNote, setExpectedNote] = useState(product?.expected_note ?? '');
+  const [preorderLimit, setPreorderLimit] = useState(product?.preorder_limit?.toString() ?? '');
+  const [buyGetOn, setBuyGetOn] = useState(Boolean(product?.offer_buy));
+  const [offerBuy, setOfferBuy] = useState(product?.offer_buy?.toString() ?? '1');
+  const [offerGet, setOfferGet] = useState(product?.offer_get?.toString() ?? '1');
+  const [freeDelivery, setFreeDelivery] = useState(product?.free_delivery ?? false);
+  const [giftOn, setGiftOn] = useState(Boolean(product?.gift_text));
+  const [gift, setGift] = useState(product?.gift_text ?? '');
   const [usage, setUsage] = useState(product?.usage_notes ?? '');
   const [slug, setSlug] = useState(product?.slug ?? '');
   const [price, setPrice] = useState(product?.price?.toString() ?? '');
@@ -204,8 +215,15 @@ function Editor({ product, categories, onClose, onSaved }: { product: Product | 
       stock: Number(stock || 0), low_stock_alert: Number(alertAt || 0), description: desc,
       category: category.trim() || 'Divers', usage_notes: usage, video_url: video.trim() || null,
       flash_end_action: endAction === 'prix_normal' && oldPrice ? 'prix_normal' : 'fermer',
-      flash_ends_at: flash ? new Date(flash).toISOString() : null, active, photos,
+      flash_ends_at: availability === 'disponible' && flash ? new Date(flash).toISOString() : null, active, photos,
+      availability, expected_date: availability === 'bientot' && expectedDate ? expectedDate : null,
+      expected_note: availability === 'bientot' ? expectedNote.trim() : '',
+      preorder_limit: availability === 'bientot' && preorderLimit ? Number(preorderLimit) : null,
+      offer_buy: buyGetOn ? Number(offerBuy) : null, offer_get: buyGetOn ? Number(offerGet) : null,
+      free_delivery: freeDelivery, gift_text: giftOn ? gift.trim() : '',
     };
+    if (buyGetOn && (!(row.offer_buy! >= 1 && row.offer_buy! <= 20) || !(row.offer_get! >= 1 && row.offer_get! <= 20))) { setErr('Offre « achetez X, recevez Y » : indique des nombres entre 1 et 20.'); return; }
+    if (giftOn && !row.gift_text) { setErr('Décris le cadeau offert, ou décoche l’option.'); return; }
     if (!row.name || !Number.isFinite(row.price) || row.price < 0) { setErr('Indique au moins le nom et le prix.'); return; }
     if (photos.length === 0 && active) { setErr('Ajoute au moins une photo avant de publier le produit.'); return; }
     if (photos.length > 4) { setErr('Quatre photos maximum par produit. Retire les photos en trop avant d’enregistrer.'); return; }
@@ -237,28 +255,78 @@ function Editor({ product, categories, onClose, onSaved }: { product: Product | 
           <input className="input" value={slug} onChange={(e) => setSlug(slugify(e.target.value))} placeholder="ventilateur-16" />
           <small>yeexnakk…/p/{slug || '…'}</small>
         </label>
+        <div className="field"><span>Disponibilité</span>
+          <div className="segmented" role="radiogroup" aria-label="Disponibilité">
+            <button type="button" role="radio" aria-checked={availability === 'disponible'} className={availability === 'disponible' ? 'on' : ''} onClick={() => setAvailability('disponible')}>Disponible maintenant</button>
+            <button type="button" role="radio" aria-checked={availability === 'bientot'} className={availability === 'bientot' ? 'on' : ''} onClick={() => setAvailability('bientot')}>Bientôt disponible</button>
+          </div>
+          <small>{availability === 'bientot'
+            ? 'Les clients réservent sans payer. Quand tu repasses le produit en « Disponible » avec du stock, les réservations arrivent automatiquement dans « À appeler », dans l’ordre.'
+            : 'Vente normale : le stock est réservé à chaque commande.'}</small>
+        </div>
         <div className="grid2 product-price-grid">
           <label className="field"><span>Prix de vente (F CFA)</span><input className="input" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ''))} required /></label>
           <label className="field"><span>Prix barré (facultatif)</span><input className="input" inputMode="numeric" value={oldPrice} onChange={(e) => setOldPrice(e.target.value.replace(/\D/g, ''))} /></label>
-          <label className="field"><span>Stock total</span><input className="input" inputMode="numeric" value={stock} onChange={(e) => setStock(e.target.value.replace(/\D/g, ''))} /></label>
-          <label className="field"><span>Alerte stock bas à</span><input className="input" inputMode="numeric" value={alertAt} onChange={(e) => setAlertAt(e.target.value.replace(/\D/g, ''))} /></label>
+          {availability === 'disponible' ? (
+            <>
+              <label className="field"><span>Stock total</span><input className="input" inputMode="numeric" value={stock} onChange={(e) => setStock(e.target.value.replace(/\D/g, ''))} /></label>
+              <label className="field"><span>Alerte stock bas à</span><input className="input" inputMode="numeric" value={alertAt} onChange={(e) => setAlertAt(e.target.value.replace(/\D/g, ''))} /></label>
+            </>
+          ) : (
+            <>
+              <label className="field"><span>Date d'arrivée prévue (facultatif)</span><input className="input" type="date" value={expectedDate} onChange={(e) => setExpectedDate(e.target.value)} /></label>
+              <label className="field"><span>Ou délai annoncé</span><input className="input" value={expectedNote} maxLength={60} onChange={(e) => setExpectedNote(e.target.value)} placeholder="d'ici 1 à 2 semaines" /></label>
+              <label className="field"><span>Nombre de réservations maximum (facultatif)</span><input className="input" inputMode="numeric" value={preorderLimit} onChange={(e) => setPreorderLimit(e.target.value.replace(/\D/g, ''))} placeholder="Illimité" /></label>
+              <label className="field"><span>Stock déjà reçu</span><input className="input" inputMode="numeric" value={stock} onChange={(e) => setStock(e.target.value.replace(/\D/g, ''))} placeholder="0" /></label>
+            </>
+          )}
         </div>
-        <label className="field"><span>Fin de la vente flash (facultatif)</span>
-          <input className="input" type="datetime-local" value={flash} onChange={(e) => setFlash(e.target.value)} />
-          <small>Le compte à rebours s'affiche jusqu'à cette heure.</small>
-        </label>
-        {flash && (
-          <div className="field"><span>À la fin de la vente flash</span>
-            <div className="filters">
-              <button type="button" className={`chip ${endAction === 'fermer' ? 'on' : ''}`} onClick={() => setEndAction('fermer')}>Fermer la vente</button>
-              <button type="button" className={`chip ${endAction === 'prix_normal' ? 'on' : ''}`} onClick={() => setEndAction('prix_normal')} disabled={!oldPrice}>Revenir au prix normal</button>
-            </div>
-            <small>{endAction === 'prix_normal'
-              ? `Après la fin, le produit reste en vente au prix normal (${oldPrice ? fcfa(Number(oldPrice)) : 'prix barré'}).`
-              : 'Après la fin, le produit affiche « Trop tard » et ne peut plus être commandé.'}
-              {!oldPrice && ' Pour revenir au prix normal, renseigne d\'abord le prix barré.'}</small>
-          </div>
+        {availability === 'disponible' && (
+          <>
+            <label className="field"><span>Fin de la vente flash (facultatif)</span>
+              <input className="input" type="datetime-local" value={flash} onChange={(e) => setFlash(e.target.value)} />
+              <small>Le compte à rebours s'affiche jusqu'à cette heure.</small>
+            </label>
+            {flash && (
+              <div className="field"><span>À la fin de la vente flash</span>
+                <div className="filters">
+                  <button type="button" className={`chip ${endAction === 'fermer' ? 'on' : ''}`} onClick={() => setEndAction('fermer')}>Fermer la vente</button>
+                  <button type="button" className={`chip ${endAction === 'prix_normal' ? 'on' : ''}`} onClick={() => setEndAction('prix_normal')} disabled={!oldPrice}>Revenir au prix normal</button>
+                </div>
+                <small>{endAction === 'prix_normal'
+                  ? `Après la fin, le produit reste en vente au prix normal (${oldPrice ? fcfa(Number(oldPrice)) : 'prix barré'}).`
+                  : 'Après la fin, le produit affiche « Trop tard » et ne peut plus être commandé.'}
+                  {!oldPrice && ' Pour revenir au prix normal, renseigne d\'abord le prix barré.'}</small>
+              </div>
+            )}
+          </>
         )}
+        <fieldset className="offers">
+          <legend>Offres pour rendre le produit plus attirant (facultatif, cumulables)</legend>
+          <label className="right on-toggle">
+            <input type="checkbox" checked={buyGetOn} onChange={(e) => setBuyGetOn(e.target.checked)} />
+            <span><b>Achetez X, recevez Y offerts</b><br /><span className="small muted">Ex. « 1 acheté = 1 offert ». Les pièces offertes sont ajoutées automatiquement et sortent du stock.</span></span>
+          </label>
+          {buyGetOn && (
+            <div className="row offer-inline">
+              <span>Pour</span>
+              <input className="input tab" inputMode="numeric" value={offerBuy} onChange={(e) => setOfferBuy(e.target.value.replace(/\D/g, '').slice(0, 2))} aria-label="Nombre de pièces achetées" />
+              <span>acheté(s),</span>
+              <input className="input tab" inputMode="numeric" value={offerGet} onChange={(e) => setOfferGet(e.target.value.replace(/\D/g, '').slice(0, 2))} aria-label="Nombre de pièces offertes" />
+              <span>offert(s)</span>
+            </div>
+          )}
+          <label className="right on-toggle">
+            <input type="checkbox" checked={freeDelivery} onChange={(e) => setFreeDelivery(e.target.checked)} />
+            <span><b>Livraison offerte</b><br /><span className="small muted">Le client paie seulement le prix du produit, quel que soit son quartier.</span></span>
+          </label>
+          <label className="right on-toggle">
+            <input type="checkbox" checked={giftOn} onChange={(e) => setGiftOn(e.target.checked)} />
+            <span><b>Cadeau offert</b><br /><span className="small muted">Un petit plus annoncé sur la fiche (housse, câble, échantillon…).</span></span>
+          </label>
+          {giftOn && <input className="input" value={gift} maxLength={80} onChange={(e) => setGift(e.target.value)} placeholder="Une housse de protection offerte" aria-label="Cadeau offert" />}
+          <small className="muted">Pour une promotion, remplis le « Prix barré » ci-dessus : la réduction en % s'affiche toute seule.</small>
+        </fieldset>
         <label className="field"><span>Description</span>
           <textarea className="textarea" value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Marque, modèle, caractéristiques utiles, garantie…" />
         </label>

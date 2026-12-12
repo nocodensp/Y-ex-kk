@@ -12,12 +12,13 @@ const SUPABASE_KEY = 'sb_publishable_dGAkSwEFj3MuYwfYHJlQew_oSnyQ2CB'; // clé p
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const fcfa = (n: number) => `${new Intl.NumberFormat('fr-FR').format(n).replace(/\s/g, ' ')} F CFA`;
 
-interface Product { name: string; price: number; old_price: number | null; photos: string[]; description: string; flash_ends_at: string | null; flash_end_action: string }
+interface Product { name: string; price: number; old_price: number | null; photos: string[]; description: string; flash_ends_at: string | null; flash_end_action: string;
+  availability?: string; expected_note?: string; offer_buy?: number | null; offer_get?: number | null; free_delivery?: boolean; gift_text?: string }
 
 async function product(env: Env, slug: string): Promise<Product | null> {
   const base = env.VITE_SUPABASE_URL || SUPABASE_URL;
   const key = env.VITE_SUPABASE_ANON_KEY || SUPABASE_KEY;
-  const r = await fetch(`${base}/rest/v1/products?slug=eq.${encodeURIComponent(slug)}&active=eq.true&select=name,price,old_price,photos,description,flash_ends_at,flash_end_action&limit=1`,
+  const r = await fetch(`${base}/rest/v1/products?slug=eq.${encodeURIComponent(slug)}&active=eq.true&select=*&limit=1`,
     { headers: { apikey: key, Authorization: `Bearer ${key}` }, cf: { cacheTtl: 60 } } as RequestInit);
   if (!r.ok) return null;
   const rows = (await r.json()) as Product[];
@@ -43,7 +44,14 @@ export const onRequest = async ({ request, next, env }: Ctx) => {
         const price = ended && p.flash_end_action === 'prix_normal' && p.old_price ? p.old_price : p.price;
         const promo = !ended && p.old_price && p.old_price > p.price ? ` au lieu de ${fcfa(p.old_price)} (−${Math.round((1 - p.price / p.old_price) * 100)} %)` : '';
         title = `${p.name} — ${fcfa(price)}`;
-        description = `${fcfa(price)}${promo}. Paiement à la livraison, livraison 24 h à Dakar. Qui tarde, perd !`;
+        const extras = [
+          p.offer_buy && p.offer_get ? `${p.offer_buy} acheté = ${p.offer_get} offert` : '',
+          p.free_delivery ? 'Livraison offerte' : '',
+          p.gift_text ? `Cadeau : ${p.gift_text}` : '',
+        ].filter(Boolean).join(' · ');
+        description = p.availability === 'bientot'
+          ? `Bientôt disponible${p.expected_note ? ` (${p.expected_note})` : ''} : réserve le tien sans rien payer. ${fcfa(price)}${promo}.${extras ? ` ${extras}.` : ''} Qui tarde, perd !`
+          : `${fcfa(price)}${promo}.${extras ? ` ${extras}.` : ''} Paiement à la livraison, livraison 24 h à Dakar. Qui tarde, perd !`;
         if (p.photos?.[0]) image = p.photos[0];
         type = 'product';
       }

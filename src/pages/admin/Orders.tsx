@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase, errorMessage, type Order, type OrderStatus, type Profile } from '../../lib/supabase';
 import { useOrders } from '../../lib/useOrders';
-import { fcfa, PAYMENT_LABEL, phone as fmtPhone, SOURCE_LABEL, STATUS_LABEL, telLink } from '../../lib/format';
+import { fcfa, itemsLabel, PAYMENT_LABEL, phone as fmtPhone, SOURCE_LABEL, STATUS_LABEL, telLink } from '../../lib/format';
 import { Empty, Icon, Modal, Spinner, StatusPill } from '../../components/ui';
 
 const FILTERS: { key: string; label: string; st: OrderStatus[] | null }[] = [
   { key: 'all', label: 'Toutes', st: null },
+  { key: 'pre', label: 'Réservations', st: ['precommande'] },
   { key: 'call', label: 'À appeler', st: ['nouvelle', 'a_rappeler', 'echec'] },
   { key: 'deliv', label: 'En livraison', st: ['confirmee', 'en_route'] },
   { key: 'done', label: 'Livrées', st: ['livree'] },
@@ -56,7 +57,7 @@ export default function Orders() {
                 <tr key={o.id} className="click" onClick={() => setOpen(o)}>
                   <td data-label="Réf." className="tab">{o.ref}</td>
                   <td data-label="Client" className="head"><b style={{ fontWeight: 600 }}>{o.customer_name}</b><div className="muted small tab">{fmtPhone(o.customer_phone)}</div></td>
-                  <td data-label="Produit">{o.product_name} × {o.quantity}</td>
+                  <td data-label="Produit">{itemsLabel(o)}{o.offer_label ? <><br /><span className="small muted">{o.offer_label}</span></> : null}</td>
                   <td data-label="Total" className="tab" style={{ whiteSpace: 'nowrap' }}>{fcfa(o.total)}</td>
                   <td data-label="Zone">{o.zone_label}</td>
                   <td data-label="Statut"><StatusPill status={o.status} /></td>
@@ -106,7 +107,7 @@ function OrderDetail({ o, team, onClose, onChange }: { o: Order; team: Profile[]
         <div><span>Client</span><b>{o.customer_name}</b></div>
         <div><span>Téléphone</span><a href={telLink(o.customer_phone)}>{fmtPhone(o.customer_phone)}</a></div>
         <div><span>Livraison</span><b style={{ textAlign: 'right' }}>{o.zone_label}{o.landmark ? ` — ${o.landmark}` : ''}</b></div>
-        <div><span>{o.product_name} × {o.quantity}</span><span>{fcfa(o.unit_price * o.quantity)}</span></div>
+        <div><span>{itemsLabel(o)}</span><span>{fcfa(o.unit_price * o.quantity)}</span></div>
         <div><span>Frais de livraison</span><span>{fcfa(o.delivery_fee)}</span></div>
         <div className="tot"><span>Total</span><span>{fcfa(o.total)}</span></div>
         {o.payment_method && <div><span>Payé par</span><b>{PAYMENT_LABEL[o.payment_method]}</b></div>}

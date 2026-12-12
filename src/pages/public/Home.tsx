@@ -4,7 +4,7 @@ import { supabase, type Product } from '../../lib/supabase';
 import { fcfa } from '../../lib/format';
 import { FlashBadge, Icon } from '../../components/ui';
 import { PublicLayout } from './PublicLayout';
-import { offerOf } from '../../lib/price';
+import { arrivalText, offerOf } from '../../lib/price';
 import { productSearchScore } from '../../lib/categories';
 import { cacheProducts, readCachedProducts } from '../../lib/publicCatalogCache';
 import { trackStoreEvent } from '../../lib/storeAnalytics';
@@ -44,7 +44,7 @@ export default function Home() {
   const live = useMemo(() => (products ?? [])
     .filter((p) => !offerOf(p, now).closed)
     // produits disponibles d'abord, épuisés à la fin
-    .sort((a, b) => Number(b.stock - b.reserved > 0) - Number(a.stock - a.reserved > 0)), [products]); // eslint-disable-line react-hooks/exhaustive-deps
+    .sort((a, b) => Number(b.availability === 'bientot' || b.stock - b.reserved > 0) - Number(a.availability === 'bientot' || a.stock - a.reserved > 0)), [products]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const categories = useMemo(() => {
     const m = new Map<string, number>();
@@ -106,14 +106,14 @@ export default function Home() {
         ) : (
           <div className="shopgrid">
             {shown.map((p) => {
-              const left = p.stock - p.reserved;
               const of = offerOf(p, now);
+              const left = of.preorder ? 1 : p.stock - p.reserved;
               const off = of.discount;
               return (
                 <Link key={p.id} to={`/p/${p.slug}${src ? `?src=${encodeURIComponent(src)}` : ''}`} onClick={() => trackStoreEvent('product_click', p.slug)} className={`pcard ${left <= 0 ? 'out' : ''}`}>
                   <div className="ph">
                     {p.photos[0] ? <img src={p.photos[0]} alt="" loading="lazy" /> : <span className="muted small">Photo à venir</span>}
-                    {of.flashLive && left > 0 && <span className="tl"><FlashBadge /></span>}
+                    {of.preorder ? <span className="tl"><span className="badge-soon">Bientôt dispo</span></span> : of.flashLive && left > 0 && <span className="tl"><FlashBadge /></span>}
                     {off > 0 && <span className="tr remise">−{off}&nbsp;%</span>}
                     {p.video_url && <span className="vid" aria-label="Vidéo disponible"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg> Vidéo</span>}
                   </div>
@@ -121,9 +121,11 @@ export default function Home() {
                     <span className="nm">{p.name}</span>
                     <span className="pr tab">{fcfa(of.price)}</span>
                     {of.old ? <span className="old">{fcfa(of.old)}</span> : null}
+                    {of.badges.length > 0 && <span className="offer-tags">{of.badges.map((b) => <span key={b} className="offer-tag">{b}</span>)}</span>}
+                    {of.preorder ? <span className="st" style={{ color: '#0B5394' }}>{arrivalText(p)} · Réserve la tienne</span> : (
                     <span className="st" style={{ color: left <= 0 ? 'var(--ko)' : left <= 10 ? 'var(--braise)' : 'var(--ok)' }}>
                       {left <= 0 ? 'Épuisé' : left <= 10 ? `Plus que ${left}` : 'En stock'}
-                    </span>
+                    </span>)}
                   </div>
                 </Link>
               );

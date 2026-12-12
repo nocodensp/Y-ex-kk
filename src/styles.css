@@ -263,6 +263,7 @@ p { margin: 0; }
 .st-confirmee { background: #EDE3FA; color: var(--violet); }
 .st-en_route { background: #E3EEFF; color: #1B4DB1; }
 .st-livree { background: var(--ok-bg); color: var(--ok); }
+.st-precommande { background: #E6F4FF; color: #0B5394; }
 .st-annulee { background: #EEEBF2; color: var(--lilas); }
 .st-echec { background: var(--ko-bg); color: var(--ko); }
 
@@ -453,3 +454,17 @@ html.has-pwa-prompt .cash { bottom: calc(80px + env(safe-area-inset-bottom)); }
 
 /* écrans tactiles : cibles d'au moins 44 px */
 @media (pointer: coarse) { .chip { min-height: 40px; } .btn-sm { min-height: 42px; } }
+
+/* v1.3 — offres et précommandes */
+.offers { border: 1.5px dashed var(--ligne); border-radius: 12px; padding: 12px; display: grid; gap: 10px; margin: 0; }
+.offers legend { font: 700 14px var(--display); color: var(--nuit); padding: 0 6px; }
+.offer-inline { align-items: center; gap: 8px; flex-wrap: wrap; }
+.offer-inline .input.tab { width: 64px; text-align: center; }
+.offer-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.offer-tag { display: inline-flex; align-items: center; gap: 4px; background: #FFF4D6; color: #7A4B00; border-radius: 99px; padding: 4px 10px; font: 700 12px/1.2 var(--display); }
+.offer-tag.gift { background: #EAF7EE; color: #1D6B3A; }
+.badge-soon { display: inline-flex; align-items: center; gap: 6px; background: #0B5394; color: #fff; font: 800 12px/1 var(--display); padding: 7px 10px; border-radius: var(--r-md); }
+.gallery .main .badge-soon { position: absolute; left: 12px; top: 12px; }
+.soon-box { background: #E6F4FF; color: #0B3A66; border-radius: 12px; padding: 12px 14px; display: grid; gap: 4px; }
+.soon-box b { font-family: var(--display); }
+.alert-info { background: #E6F4FF; color: #0B3A66; }

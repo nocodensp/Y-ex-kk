@@ -1,4 +1,4 @@
-import type { OrderStatus } from './supabase';
+import type { Order, OrderStatus } from './supabase';
 
 const nf = new Intl.NumberFormat('fr-FR');
 
@@ -29,6 +29,7 @@ export function timeAgo(iso: string, now = Date.now()): string {
 export const minutesSince = (iso: string) => (Date.now() - new Date(iso).getTime()) / 60000;
 
 export const STATUS_LABEL: Record<OrderStatus, string> = {
+  precommande: 'Réservée (bientôt dispo)',
   nouvelle: 'Nouvelle',
   a_rappeler: 'À rappeler',
   confirmee: 'Confirmée',
@@ -61,3 +62,7 @@ export function startOfToday(): string {
 /** Lien WhatsApp vers un numéro sénégalais */
 export const waLink = (p: string, text = '') => `https://wa.me/221${p}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
 export const telLink = (p: string) => `tel:+221${p}`;
+
+/** « Ventilateur × 2 + 2 offerts » */
+export const itemsLabel = (o: Pick<Order, 'product_name' | 'quantity' | 'free_items'>) =>
+  `${o.product_name} × ${o.quantity}${o.free_items > 0 ? ` + ${o.free_items} offert${o.free_items > 1 ? 's' : ''}` : ''}`;

@@ -12,7 +12,7 @@ export interface OrderPayload {
 export interface QueuedOrder {
   id: string; payload: OrderPayload; productName: string; totalShown: number; createdAt: number; attempts: number;
 }
-export interface SentOrder { ref: string; total: number; duplicate?: boolean }
+export interface SentOrder { ref: string; total: number; duplicate?: boolean; preorder?: boolean }
 
 function openDb() {
   return new Promise<IDBDatabase>((resolve, reject) => {

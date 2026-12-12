@@ -75,7 +75,13 @@ Deno.serve(async (req) => {
       const keys = await vapidKeys();
       return json({ publicKey: await webpush.exportApplicationServerKey(keys) });
     }
-    const expected = Deno.env.get('NOTIFY_WEBHOOK_SECRET');
+    // Secret partagé avec la base : variable d'environnement si définie, sinon celui que la base
+    // a généré elle-même dans app_secrets (aucune clé à recopier à la main).
+    let expected = Deno.env.get('NOTIFY_WEBHOOK_SECRET') ?? '';
+    if (!expected) {
+      const { data: cfg } = await sb.from('app_secrets').select('value').eq('name', 'notify_config').maybeSingle();
+      expected = (cfg?.value as { secret?: string } | undefined)?.secret ?? '';
+    }
     if (!expected || req.headers.get('x-notify-secret') !== expected) {
       return json({ error: 'unauthorized' }, 401);
     }
@@ -89,10 +95,16 @@ Deno.serve(async (req) => {
     const { error: dup } = await sb.from('push_log').insert({ key });
     if (dup) return json({ ok: true, skipped: 'déjà envoyé' });
 
-    const what = `${o.product_name} × ${o.quantity}`;
+    const what = `${o.product_name} × ${o.quantity}${o.free_items ? ` (+${o.free_items} offert${o.free_items > 1 ? 's' : ''})` : ''}`;
     let ids: string[] = [];
     let payload: Record<string, unknown> = {};
-    if (o.status === 'nouvelle') {
+    if (o.status === 'precommande') {
+      ids = await recipients((p) => hasPerm(p, 'commandes'));
+      payload = { title: 'Nouvelle réservation', body: `${o.customer_name} — ${what} — produit bientôt disponible`, url: '/admin/commandes', tag: `r-${o.id}` };
+    } else if (o.status === 'nouvelle' && o.is_preorder) {
+      ids = await recipients((p) => hasPerm(p, 'appels'));
+      payload = { title: 'Produit arrivé : réservation à appeler', body: `${o.customer_name} — ${what} — ${fcfa(o.total)}`, url: '/appels', tag: `c-${o.id}` };
+    } else if (o.status === 'nouvelle') {
       ids = await recipients((p) => hasPerm(p, 'appels'));
       payload = { title: 'Nouvelle commande à appeler', body: `${o.customer_name} — ${what} — ${fcfa(o.total)}`, url: '/appels', tag: `c-${o.id}` };
     } else if (o.status === 'confirmee' && o.driver_id) {

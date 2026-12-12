@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase, errorMessage, type Order, type Profile, type Zone } from '../../lib/supabase';
 import { useOrders } from '../../lib/useOrders';
-import { fcfa, minutesSince, phone as fmtPhone, startOfToday, telLink, timeAgo, waLink } from '../../lib/format';
+import { fcfa, itemsLabel, minutesSince, phone as fmtPhone, startOfToday, telLink, timeAgo, waLink } from '../../lib/format';
 import { useAuth } from '../../lib/auth';
 import { Empty, Icon, Modal, Spinner, StatusPill } from '../../components/ui';
 
@@ -13,7 +13,7 @@ export default function Calls() {
 
   const { orders, loading, error, reload } = useOrders({
     build: (q) => q.in('status', ['nouvelle', 'a_rappeler', 'echec']).order('next_call_at', { ascending: true }),
-    alertWhen: (o, prev) => (!prev ? `Nouvelle commande : ${o.customer_name} — ${o.product_name} × ${o.quantity}` : null),
+    alertWhen: (o, prev) => (!prev ? `${o.is_preorder ? 'Produit arrivé, réservation à appeler' : 'Nouvelle commande'} : ${o.customer_name} — ${itemsLabel(o)}` : null),
   });
   const [zones, setZones] = useState<Zone[]>([]);
   const [members, setMembers] = useState<Pick<Profile, 'id' | 'full_name'>[]>([]);
@@ -89,7 +89,7 @@ function Confirmed() {
       <div className="stack" style={{ marginTop: 12 }}>
         {orders.map((o) => (
           <div key={o.id} className="row" style={{ justifyContent: 'space-between', borderTop: '1px solid var(--ligne)', paddingTop: 10 }}>
-            <span className="small"><b>{o.customer_name}</b> · {o.product_name} × {o.quantity} · {o.zone_label} <StatusPill status={o.status} /></span>
+            <span className="small"><b>{o.customer_name}</b> · {itemsLabel(o)} · {o.zone_label} <StatusPill status={o.status} /></span>
             <button className="btn btn-ko btn-sm" onClick={() => setTarget(o)}>Annuler</button>
           </div>
         ))}
@@ -97,7 +97,7 @@ function Confirmed() {
       {target && (
         <Modal label="Annuler la commande" onClose={() => setTarget(null)}>
           <h2>Annuler {target.ref} ?</h2>
-          <p className="small muted">{target.customer_name} · {target.product_name} × {target.quantity}. Le stock est rendu et le livreur ne verra plus ce colis.</p>
+          <p className="small muted">{target.customer_name} · {itemsLabel(target)}. Le stock est rendu et le livreur ne verra plus ce colis.</p>
           <div className="filters">
             {CANCEL_REASONS.map((r) => <button key={r} type="button" className={`chip ${reason === r ? 'on' : ''}`} onClick={() => setReason(r)}>{r}</button>)}
           </div>
@@ -164,7 +164,7 @@ function CallCard({ o, zones, members, me, onDone }: { o: Order; zones: Zone[]; 
     onDone();
   }
 
-  const zoneFee = zone ? (zones.find((z) => z.id === zone)?.delivery_fee ?? o.delivery_fee) : Number(customFee || 0);
+  const zoneFee = o.offer_label.includes('Livraison offerte') ? 0 : zone ? (zones.find((z) => z.id === zone)?.delivery_fee ?? o.delivery_fee) : Number(customFee || 0);
 
   return (
     <article className={`ocard ${late ? 'late' : ''}`}>
@@ -176,7 +176,9 @@ function CallCard({ o, zones, members, me, onDone }: { o: Order; zones: Zone[]; 
         <StatusPill status={o.status} />
       </div>
       {o.status === 'echec' && o.failure_reason && <div className="alert alert-ko">Échec de livraison : {o.failure_reason}</div>}
-      <div className="prod"><span>{o.product_name} × {o.quantity}</span><b>{fcfa(o.total)}</b></div>
+      {o.is_preorder && <div className="alert alert-info">Réservation : le produit vient d'arriver. Préviens le client et confirme la livraison.</div>}
+      <div className="prod"><span>{itemsLabel(o)}</span><b>{fcfa(o.total)}</b></div>
+      {o.offer_label && <div className="offer-tags"><span className="offer-tag">{o.offer_label}</span></div>}
       <div className="meta" style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}>
         <Icon name="pin" size={16} /><span><b style={{ color: 'var(--encre)' }}>{o.zone_label}</b>{o.landmark ? ` — ${o.landmark}` : ''}{!o.zone_id ? ' · frais de livraison à fixer' : ''}</span>
       </div>

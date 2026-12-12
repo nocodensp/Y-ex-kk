@@ -6,7 +6,7 @@ import { Countdown, FlashBadge, Icon, Modal, StockMeter } from '../../components
 import { PublicLayout } from './PublicLayout';
 import { useSettings } from '../../lib/settings';
 import { toEmbed } from '../../lib/video';
-import { offerOf } from '../../lib/price';
+import { arrivalText, freeItemsFor, offerOf } from '../../lib/price';
 import { isNetworkError, OUTBOX_RESULT, queueOrder, registerOrderBackgroundSync, signalOutboxChanged, type OrderPayload, type SentOrder } from '../../lib/offlineOrders';
 import { cacheProducts, cacheZones, readCachedProduct, readCachedZones } from '../../lib/publicCatalogCache';
 import { trackStoreEvent } from '../../lib/storeAnalytics';
@@ -31,7 +31,7 @@ export default function ProductPage() {
   const [confirming, setConfirming] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<{ status: 'sent'; ref: string; total: number } | { status: 'pending'; id: string; total: number } | { status: 'rejected'; message: string } | null>(null);
+  const [done, setDone] = useState<{ status: 'sent'; ref: string; total: number; preorder?: boolean } | { status: 'pending'; id: string; total: number } | { status: 'rejected'; message: string } | null>(null);
   const [online, setOnline] = useState(() => navigator.onLine);
   const [ended, setEnded] = useState(false);
   const [showVideo, setShowVideo] = useState(false);
@@ -81,11 +81,17 @@ export default function ProductPage() {
 
   const available = product ? Math.max(0, product.stock - product.reserved) : 0;
   const zone = zones.find((z) => z.id === form.zone);
-  const fee = zone?.delivery_fee ?? 0;
   const offer = product ? offerOf(product, ended ? Date.now() + 1000 : Date.now()) : null;
+  const pre = Boolean(offer?.preorder);
+  const fee = offer?.freeDelivery ? 0 : zone?.delivery_fee ?? 0;
   const subtotal = (offer?.price ?? 0) * qty;
+  const free = offer ? freeItemsFor(offer, qty) : 0;
+  // pièces offertes comprises : le stock doit couvrir quantité + cadeaux
+  let maxQty = pre ? 20 : 1;
+  if (!pre && offer) for (let n = 1; n <= 20; n++) if (n + freeItemsFor(offer, n) <= available) maxQty = n;
   const flashOver = Boolean(offer?.closed);
-  const soldOut = available <= 0;
+  const soldOut = !pre && available <= 0;
+  const verb = pre ? 'réservation' : 'commande';
 
   const problems = useMemo(() => {
     const p: Partial<Record<keyof Form, string>> = {};
@@ -178,10 +184,12 @@ export default function ProductPage() {
             <div className="panel thanks">
               <div className="check"><Icon name="check" size={34} /></div>
               <h1 style={{ fontStyle: 'italic', fontWeight: 800, fontSize: 26, color: 'var(--violet)', fontFamily: 'var(--display)' }}>Merci, c'est noté !</h1>
-              <span className="ref">Commande {done.ref}</span>
-              <p>On t'appelle dans les <b>30 minutes</b> au <b>{fmtPhone(normalizePhone(form.phone) ?? form.phone)}</b> pour confirmer ta commande.</p>
-              <p className="muted">Rien à payer maintenant. Tu paies <b>{fcfa(done.total)}</b> au livreur, en espèces, Wave ou Orange Money.</p>
-              {settings.whatsapp && <a className="btn btn-ok btn-block" href={waLink(settings.whatsapp, `Bonjour Yéex Ñàkk, je viens de passer la commande ${done.ref} (${product.name}).`)} target="_blank" rel="noreferrer">
+              <span className="ref">{done.preorder ? 'Réservation' : 'Commande'} {done.ref}</span>
+              {done.preorder
+                ? <p>Ta commande est <b>réservée</b>. Dès que le produit arrive ({arrivalText(product).toLowerCase()}), on t'appelle au <b>{fmtPhone(normalizePhone(form.phone) ?? form.phone)}</b> pour organiser la livraison. Les réservations sont servies dans l'ordre.</p>
+                : <p>On t'appelle dans les <b>30 minutes</b> au <b>{fmtPhone(normalizePhone(form.phone) ?? form.phone)}</b> pour confirmer ta commande.</p>}
+              <p className="muted">Rien à payer maintenant. Tu paieras <b>{fcfa(done.total)}</b> au livreur, en espèces, Wave ou Orange Money.</p>
+              {settings.whatsapp && <a className="btn btn-ok btn-block" href={waLink(settings.whatsapp, `Bonjour Yéex Ñàkk, je viens de passer la ${done.preorder ? 'réservation' : 'commande'} ${done.ref} (${product.name}).`)} target="_blank" rel="noreferrer">
                 <Icon name="wa" /> Écrire sur WhatsApp
               </a>}
               <Link className="btn btn-ghost btn-block" to="/">Voir les autres offres</Link>
@@ -207,7 +215,7 @@ export default function ProductPage() {
         <div className="gallery">
           <div className="main">
             {photos.length ? <img src={photos[photo]} alt={product.name} /> : <span className="muted">Photo bientôt disponible</span>}
-            {offer?.flashLive && !ended && <FlashBadge />}
+            {pre ? <span className="badge-soon">Bientôt disponible</span> : offer?.flashLive && !ended && <FlashBadge />}
             {video && (
               <button className="video-btn" onClick={() => setShowVideo(true)}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg> Voir la vidéo
@@ -239,7 +247,12 @@ export default function ProductPage() {
                 <Countdown until={product.flash_ends_at} onEnd={() => setEnded(true)} />
               </div>
             )}
-            <StockMeter available={available} total={product.stock} />
+            {offer && offer.badges.length > 0 && (
+              <div className="offer-tags">{offer.badges.map((b) => <span key={b} className={`offer-tag ${b.startsWith('Cadeau') ? 'gift' : ''}`}>{b}</span>)}</div>
+            )}
+            {pre ? (
+              <div className="soon-box"><b>Pas encore arrivé · {arrivalText(product)}</b><span className="small">Réserve maintenant sans rien payer : on t'appelle dès que le produit arrive, avant tout le monde.</span></div>
+            ) : <StockMeter available={available} total={product.stock} />}
           </div>
 
           {flashOver || soldOut ? (
@@ -250,13 +263,13 @@ export default function ProductPage() {
             </div>
           ) : (
             <form className="panel" onSubmit={openConfirm} noValidate>
-              <h2 style={{ fontSize: 19 }}>Commander</h2>
+              <h2 style={{ fontSize: 19 }}>{pre ? 'Réserver le mien' : 'Commander'}</h2>
               <div className="field">
                 <span>Quantité</span>
                 <div className="qty">
                   <button type="button" onClick={() => setQty((q) => Math.max(1, q - 1))} aria-label="Moins">−</button>
                   <output aria-live="polite">{qty}</output>
-                  <button type="button" onClick={() => setQty((q) => Math.min(Math.min(20, available), q + 1))} aria-label="Plus">+</button>
+                  <button type="button" onClick={() => setQty((q) => Math.min(maxQty, q + 1))} aria-label="Plus">+</button>
                 </div>
               </div>
               <label className="field">
@@ -297,15 +310,16 @@ export default function ProductPage() {
 
               <div className="sum tab">
                 <div><span>{product.name} × {qty}</span><span>{fcfa(subtotal)}</span></div>
-                <div><span>Livraison</span><span>{form.zone === OTHER ? 'à confirmer par téléphone' : zone ? fcfa(fee) : '—'}</span></div>
-                <div className="tot"><span>{form.zone === OTHER ? 'Montant final' : form.zone ? 'À payer à la livraison' : 'Montant final'}</span><span>{form.zone === OTHER ? 'À confirmer par téléphone' : form.zone ? fcfa(subtotal + fee) : 'Choisis un quartier'}</span></div>
+                {free > 0 && <div><span>+ {free} offert{free > 1 ? 's' : ''}</span><span>0 F CFA</span></div>}
+                <div><span>Livraison</span><span>{offer?.freeDelivery ? 'Offerte' : form.zone === OTHER ? 'à confirmer par téléphone' : zone ? fcfa(fee) : '—'}</span></div>
+                <div className="tot"><span>{form.zone === OTHER && !offer?.freeDelivery ? 'Montant final' : form.zone ? 'À payer à la livraison' : 'Montant final'}</span><span>{form.zone === OTHER && !offer?.freeDelivery ? 'À confirmer par téléphone' : form.zone ? fcfa(subtotal + fee) : 'Choisis un quartier'}</span></div>
               </div>
 
               {error && <div className="alert alert-ko" role="alert">{error}</div>}
-              <button className="btn btn-buy btn-block" type="submit" style={{ minHeight: 54, fontSize: 17 }}>Passer la commande</button>
+              <button className="btn btn-buy btn-block" type="submit" style={{ minHeight: 54, fontSize: 17 }}>{pre ? 'Réserver ma commande' : 'Passer la commande'}</button>
               <div className="trust">
                 <div><Icon name="wallet" /><span><b>Rien à payer maintenant.</b> Tu paies à la livraison : espèces, Wave ou Orange Money.</span></div>
-                <div><Icon name="phone" /><span>On t'appelle pour confirmer avant d'envoyer le livreur.</span></div>
+                <div><Icon name="phone" /><span>{pre ? 'On t’appelle dès l’arrivée du produit pour organiser la livraison.' : 'On t\'appelle pour confirmer avant d\'envoyer le livreur.'}</span></div>
                 <div><Icon name="truck" /><span>Livraison en 24 h à Dakar.</span></div>
               </div>
             </form>
@@ -342,19 +356,19 @@ export default function ProductPage() {
 
       {confirming && (
         <Modal label="Confirmer la commande" onClose={() => !sending && setConfirming(false)}>
-          <h2>Tu confirmes ta commande ?</h2>
+          <h2>Tu confirmes ta {verb} ?</h2>
           <div className="sum tab">
             <div><span>Produit</span><b style={{ textAlign: 'right' }}>{product.name}</b></div>
-            <div><span>Quantité</span><b>{qty}</b></div>
+            <div><span>Quantité</span><b>{qty}{free > 0 ? ` + ${free} offert${free > 1 ? 's' : ''}` : ''}</b></div>
             <div><span>Livraison à</span><b style={{ textAlign: 'right' }}>{form.zone === OTHER ? form.zoneOther : zone?.name}</b></div>
             <div><span>Téléphone</span><b>{fmtPhone(normalizePhone(form.phone) ?? '')}</b></div>
-            <div className="tot"><span>{form.zone === OTHER ? 'Montant final' : 'À payer à la livraison'}</span><span>{form.zone === OTHER ? 'À confirmer par téléphone' : fcfa(subtotal + fee)}</span></div>
+            <div className="tot"><span>{form.zone === OTHER && !offer?.freeDelivery ? 'Montant final' : 'À payer à la livraison'}</span><span>{form.zone === OTHER && !offer?.freeDelivery ? 'À confirmer par téléphone' : fcfa(subtotal + fee)}</span></div>
           </div>
           <p className="small muted">{online && navigator.onLine
-            ? "En confirmant, ta commande est envoyée à la boutique. On t'appelle ensuite pour organiser la livraison."
+            ? pre ? `Ta réservation est gardée. Rien à payer maintenant : on t'appelle dès l'arrivée du produit (${arrivalText(product).toLowerCase()}).` : "En confirmant, ta commande est envoyée à la boutique. On t'appelle ensuite pour organiser la livraison."
             : "Tu es hors connexion. La commande sera conservée sur cet appareil, puis envoyée automatiquement au retour du réseau. Elle n'est pas encore reçue par la boutique."}</p>
           <button className="btn btn-buy btn-block" onClick={send} disabled={sending} style={{ minHeight: 54 }}>
-            {sending ? 'Envoi…' : online && navigator.onLine ? 'Oui, je confirme ma commande' : 'Enregistrer en attente'}
+            {sending ? 'Envoi…' : online && navigator.onLine ? `Oui, je confirme ma ${verb}` : 'Enregistrer en attente'}
           </button>
           <button className="btn btn-ghost btn-block" onClick={() => setConfirming(false)} disabled={sending}>Non, revenir</button>
         </Modal>

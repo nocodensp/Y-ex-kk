@@ -12,7 +12,7 @@ export const supabase = createClient(url || 'http://localhost', key || 'missing'
 });
 
 export type Role = 'admin' | 'agent' | 'livreur';
-export type OrderStatus = 'nouvelle' | 'a_rappeler' | 'confirmee' | 'en_route' | 'livree' | 'annulee' | 'echec';
+export type OrderStatus = 'precommande' | 'nouvelle' | 'a_rappeler' | 'confirmee' | 'en_route' | 'livree' | 'annulee' | 'echec';
 
 export interface Zone { id: string; name: string; delivery_fee: number; sort_order: number; active: boolean }
 
@@ -22,10 +22,13 @@ export interface Product {
   price: number; old_price: number | null; stock: number; reserved: number;
   low_stock_alert: number; photos: string[]; flash_ends_at: string | null; active: boolean;
   flash_end_action: 'fermer' | 'prix_normal';
+  availability: 'disponible' | 'bientot'; expected_date: string | null; expected_note: string; preorder_limit: number | null;
+  offer_buy: number | null; offer_get: number | null; free_delivery: boolean; gift_text: string;
   created_at: string;
 }
 
 export interface Order {
+  is_preorder: boolean; free_items: number; offer_label: string;
   id: string; ref: string; product_id: string; product_name: string; quantity: number;
   unit_price: number; delivery_fee: number; total: number;
   customer_name: string; customer_phone: string; zone_id: string | null; zone_label: string;
@@ -69,6 +72,7 @@ const ERRORS: Record<string, string> = {
   ECART_CAISSE_JUSTIFICATION: 'Indique une explication pour la différence de caisse.',
   CAISSE_DEJA_VERSEE: 'Cette remise a déjà été enregistrée. Actualise la page.',
   MONTANT_CAISSE_INVALIDE: 'Le montant remis est invalide.',
+  RESERVATIONS_COMPLETES: 'Toutes les réservations pour ce produit sont déjà prises.',
   RESERVE_PROPRIETAIRE: "Seul l'administrateur principal peut donner le droit de gérer l'équipe.",
 };
 
