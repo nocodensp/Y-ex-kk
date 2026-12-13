@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { supabase, errorMessage, type Order, type Profile, type Role, type Zone } from '../../lib/supabase';
 import { useAuth } from '../../lib/auth';
-import { ALL_DASH, DASH_BLOCKS, isPending, PERMS, ROLE_LABEL, ROLE_PRESET, type Perm } from '../../lib/perms';
+import { ALL_DASH, DASH_BLOCKS, DASH_GROUPS, isPending, PERMS, ROLE_LABEL, ROLE_PRESET, type Perm } from '../../lib/perms';
 import { fcfa, normalizePhone, phone as fmtPhone, startOfToday, waLink } from '../../lib/format';
 import { loadSettings, useSettings } from '../../lib/settings';
 import { Icon, Modal } from '../../components/ui';
@@ -326,13 +326,26 @@ function RightsEditor({ role, setRole, perms, setPerms, isOwner }: {
                         <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPerms(perms.filter((k) => !ALL_DASH.includes(k as never)))}>Rien</button>
                       </span>
                     </div>
-                    {DASH_BLOCKS.map((b) => {
-                      const bOn = perms.includes(b.key);
+                    {DASH_GROUPS.map((g) => {
+                      const blocks = DASH_BLOCKS.filter((b) => b.group === g.key);
+                      const keys = blocks.map((b) => b.key);
+                      const all = keys.every((k) => perms.includes(k));
                       return (
-                        <label key={b.key} className={`right sub ${bOn ? 'on' : ''}`}>
-                          <input type="checkbox" checked={bOn} onChange={(e) => setPerms(e.target.checked ? [...perms, b.key] : perms.filter((k) => k !== b.key))} />
-                          <span><b>{b.label}</b>{b.money && <span className="money-tag">Argent</span>}<br /><span className="small muted">{b.help}</span></span>
-                        </label>
+                        <fieldset key={g.key} className={`dash-group dash-${g.key}`}>
+                          <legend>
+                            <span><b>{g.label}</b><br /><span className="small muted">{g.help}</span></span>
+                            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPerms(all ? perms.filter((k) => !keys.includes(k as never)) : [...new Set([...perms, ...keys])])}>{all ? 'Tout décocher' : 'Tout cocher'}</button>
+                          </legend>
+                          {blocks.map((b) => {
+                            const bOn = perms.includes(b.key);
+                            return (
+                              <label key={b.key} className={`right sub ${bOn ? 'on' : ''}`}>
+                                <input type="checkbox" checked={bOn} onChange={(e) => setPerms(e.target.checked ? [...perms, b.key] : perms.filter((k) => k !== b.key))} />
+                                <span><b>{b.label}</b>{b.money && <span className="money-tag">Argent</span>}<br /><span className="small muted">{b.help}</span></span>
+                              </label>
+                            );
+                          })}
+                        </fieldset>
                       );
                     })}
                     {!DASH_BLOCKS.some((b) => perms.includes(b.key)) && <span className="small" style={{ color: 'var(--ko)' }}>Aucun bloc coché : la page sera vide.</span>}

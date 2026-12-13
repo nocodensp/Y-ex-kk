@@ -502,3 +502,10 @@ html.has-pwa-prompt .cash { bottom: calc(80px + env(safe-area-inset-bottom)); }
 .subrights > .row { grid-column: 1 / -1; }
 .right.sub { padding: 8px 10px; }
 .money-tag { margin-left: 6px; font: 700 10.5px var(--display); background: #FFE7D6; color: #A23B00; padding: 2px 7px; border-radius: 99px; vertical-align: middle; }
+.dash-group { grid-column: 1 / -1; margin: 0; padding: 10px; border: 1.5px solid var(--ligne); border-radius: 12px; background: #fff;
+  display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
+.dash-group legend { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; padding: 0 4px; float: left; grid-column: 1 / -1; }
+.dash-group.dash-livreur { border-color: #BFE3CC; }
+.dash-group.dash-appels { border-color: #F5C46B; }
+.dash-personal { display: grid; gap: 10px; margin-bottom: 18px; }
+.dash-personal h2 { font-size: 17px; }

@@ -5,7 +5,7 @@ import { useOrders } from '../../lib/useOrders';
 import { fcfa, SOURCE_LABEL, startOfToday } from '../../lib/format';
 import { Spinner } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
-import { can, type DashPerm } from '../../lib/perms';
+import { ALL_DASH, can, type DashPerm } from '../../lib/perms';
 import { EMPTY_STORE_ANALYTICS, loadStoreAnalytics, type StoreAnalytics } from '../../lib/storeAnalytics';
 
 const localDayKey = (date: Date) => `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
@@ -15,7 +15,13 @@ const dakarDayKey = (date: Date) => {
   return `${parts.find((part) => part.type === 'year')?.value}-${parts.find((part) => part.type === 'month')?.value}-${parts.find((part) => part.type === 'day')?.value}`;
 };
 
+const NONE = '00000000-0000-0000-0000-000000000000';
+
 export default function Dashboard() {
+  const { profile } = useAuth();
+  /** chaque bloc n'apparaît que si la personne a la case correspondante */
+  const show = (k: DashPerm) => can(profile, k);
+  const me = profile?.id ?? NONE;
   const today = startOfToday();
   const weekStart = useMemo(() => {
     const d = new Date(today);
@@ -29,14 +35,28 @@ export default function Dashboard() {
   });
   const weekOrders = useOrders({ build: (q) => q.gte('created_at', weekStart).order('created_at', { ascending: false }), deps: [weekStart] });
   const weekDelivered = useOrders({ build: (q) => q.eq('status', 'livree').gte('delivered_at', weekStart).order('delivered_at', { ascending: false }), deps: [weekStart] });
+  // chiffres personnels : uniquement les commandes de la personne connectée
+  const wantDriver = show('tb_mes_livraisons') || show('tb_mon_argent') || show('tb_mes_gains');
+  const wantAgent = show('tb_mes_appels') || show('tb_mes_ventes');
+  const driverMine = useOrders({
+    build: (q) => wantDriver
+      ? q.eq('driver_id', me).or(`status.in.(confirmee,en_route),delivered_at.gte."${weekStart}",and(status.eq.livree,cash_remitted_at.is.null),and(status.eq.livree,driver_fee_paid_at.is.null)`)
+      : q.eq('id', NONE),
+    deps: [me, weekStart, wantDriver],
+  });
+  const agentMine = useOrders({
+    build: (q) => wantAgent ? q.eq('agent_id', me).gte('updated_at', weekStart) : q.eq('id', NONE),
+    deps: [me, weekStart, wantAgent],
+  });
+  const queue = useOrders({
+    build: (q) => show('tb_file_appels') ? q.in('status', ['nouvelle', 'a_rappeler', 'echec']) : q.eq('id', NONE),
+    deps: [show('tb_file_appels')],
+  });
   const [products, setProducts] = useState<Product[]>([]);
   const [drivers, setDrivers] = useState<Profile[]>([]);
   const [audience, setAudience] = useState<StoreAnalytics>(EMPTY_STORE_ANALYTICS);
   const [audienceError, setAudienceError] = useState(false);
   const [audienceLoading, setAudienceLoading] = useState(true);
-  const { profile } = useAuth();
-  /** chaque bloc n'apparaît que si la personne a la case correspondante */
-  const show = (k: DashPerm) => can(profile, k);
   const canAudience = show('tb_audience');
   useEffect(() => {
     supabase.from('products').select('*').eq('active', true).then(({ data }) => setProducts((data ?? []) as Product[]));
@@ -139,7 +159,48 @@ export default function Dashboard() {
   }).filter((x) => x.n > 0);
   const lowStock = products.filter((p) => p.stock - p.reserved <= p.low_stock_alert);
 
-  if (loading || weekOrders.loading || weekDelivered.loading) return <Spinner />;
+  const driver = (() => {
+    const rows = driverMine.orders;
+    const deliveredToday = rows.filter((o) => o.status === 'livree' && o.delivered_at && o.delivered_at >= today);
+    const deliveredWeek = rows.filter((o) => o.status === 'livree' && o.delivered_at && o.delivered_at >= weekStart);
+    const sum = (list: Order[], f: (o: Order) => number) => list.reduce((s2, o) => s2 + f(o), 0);
+    return {
+      toDeliver: rows.filter((o) => o.status === 'confirmee').length,
+      enRoute: rows.filter((o) => o.status === 'en_route').length,
+      deliveredToday: deliveredToday.length, deliveredWeek: deliveredWeek.length,
+      collectedToday: sum(deliveredToday, (o) => o.total),
+      remittedToday: sum(deliveredToday.filter((o) => o.cash_remitted_at), (o) => o.cash_remitted_amount ?? 0),
+      toRemit: sum(rows.filter((o) => o.status === 'livree' && !o.cash_remitted_at), (o) => o.total),
+      toRemitCount: rows.filter((o) => o.status === 'livree' && !o.cash_remitted_at).length,
+      feesToday: sum(deliveredToday, (o) => o.delivery_fee), feesWeek: sum(deliveredWeek, (o) => o.delivery_fee),
+      feesDue: sum(rows.filter((o) => o.status === 'livree' && !o.driver_fee_paid_at), (o) => o.delivery_fee),
+    };
+  })();
+  const agent = (() => {
+    const rows = agentMine.orders;
+    const confirmedToday = rows.filter((o) => o.confirmed_at && o.confirmed_at >= today);
+    const cancelledToday = rows.filter((o) => o.status === 'annulee' && o.updated_at >= today);
+    const decided = confirmedToday.length + cancelledToday.length;
+    const livrees = rows.filter((o) => o.status === 'livree');
+    const livreesToday = livrees.filter((o) => o.delivered_at && o.delivered_at >= today);
+    return {
+      confirmedToday: confirmedToday.length, cancelledToday: cancelledToday.length,
+      rate: decided ? Math.round((confirmedToday.length / decided) * 100) : null,
+      deliveredWeek: livrees.length,
+      revenueToday: livreesToday.reduce((s2, o) => s2 + o.total, 0),
+      revenueWeek: livrees.reduce((s2, o) => s2 + o.total, 0),
+    };
+  })();
+  const q30 = Date.now() - 30 * 60_000;
+  const calls = {
+    fresh: queue.orders.filter((o) => o.status === 'nouvelle').length,
+    late: queue.orders.filter((o) => o.status === 'nouvelle' && new Date(o.created_at).getTime() < q30).length,
+    recall: queue.orders.filter((o) => o.status === 'a_rappeler').length,
+    recallNow: queue.orders.filter((o) => o.status === 'a_rappeler' && (!o.next_call_at || new Date(o.next_call_at).getTime() <= Date.now())).length,
+    failed: queue.orders.filter((o) => o.status === 'echec').length,
+  };
+
+  if (loading || weekOrders.loading || weekDelivered.loading || driverMine.loading || agentMine.loading || queue.loading) return <Spinner />;
   return (
     <>
       <div className="page-head">
@@ -147,6 +208,45 @@ export default function Dashboard() {
         {can(profile, 'produits') && <Link className="btn btn-buy btn-sm" to="/admin/produits">+ Nouveau produit</Link>}
       </div>
       {!DASH_ANY(show) && <div className="card empty"><b>Aucun bloc à afficher</b><p className="muted small">L'administrateur ne t'a pas encore donné accès aux informations du tableau de bord.</p></div>}
+      {wantDriver && (
+        <section className="dash-personal">
+          <h2>Mes livraisons</h2>
+          <div className="kpis">
+            {show('tb_mes_livraisons') && <>
+              <div className="kpi"><span className="l">À livrer</span><span className="v" style={{ color: driver.toDeliver ? 'var(--braise)' : undefined }}>{driver.toDeliver}</span><span className="s"><Link to="/livraison">Ouvrir mes livraisons</Link></span></div>
+              <div className="kpi"><span className="l">En route</span><span className="v">{driver.enRoute}</span><span className="s">colis partis</span></div>
+              <div className="kpi"><span className="l">Livrées aujourd'hui</span><span className="v">{driver.deliveredToday}</span><span className="s">{driver.deliveredWeek} cette semaine</span></div>
+            </>}
+            {show('tb_mon_argent') && <>
+              <div className="kpi"><span className="l">Encaissé aujourd'hui</span><span className="v dashboard-kpi-money">{fcfa(driver.collectedToday)}</span><span className="s">{fcfa(driver.remittedToday)} déjà remis</span></div>
+              <div className="kpi"><span className="l">À remettre à la boutique</span><span className="v dashboard-kpi-money" style={{ color: driver.toRemit ? 'var(--ko)' : undefined }}>{fcfa(driver.toRemit)}</span><span className="s">{driver.toRemitCount} livraison{driver.toRemitCount > 1 ? 's' : ''}</span></div>
+            </>}
+            {show('tb_mes_gains') && <>
+              <div className="kpi"><span className="l">Mes frais aujourd'hui</span><span className="v dashboard-kpi-money">{fcfa(driver.feesToday)}</span><span className="s">{fcfa(driver.feesWeek)} cette semaine</span></div>
+              <div className="kpi"><span className="l">La boutique me doit</span><span className="v dashboard-kpi-money" style={{ color: driver.feesDue ? 'var(--ok)' : undefined }}>{fcfa(driver.feesDue)}</span><span className="s">frais pas encore réglés</span></div>
+            </>}
+          </div>
+        </section>
+      )}
+      {(show('tb_file_appels') || wantAgent) && (
+        <section className="dash-personal">
+          <h2>Mes appels</h2>
+          <div className="kpis">
+            {show('tb_file_appels') && <>
+              <div className="kpi"><span className="l">Nouveaux à appeler</span><span className="v" style={{ color: calls.fresh ? 'var(--braise)' : undefined }}>{calls.fresh}</span><span className="s">{calls.late ? <span style={{ color: 'var(--ko)' }}>{calls.late} en attente depuis + de 30 min</span> : <Link to="/appels">Ouvrir les appels</Link>}</span></div>
+              <div className="kpi"><span className="l">À rappeler</span><span className="v">{calls.recall}</span><span className="s">{calls.recallNow} à rappeler maintenant</span></div>
+              <div className="kpi"><span className="l">Échecs de livraison</span><span className="v" style={{ color: calls.failed ? 'var(--ko)' : undefined }}>{calls.failed}</span><span className="s">clients à recontacter</span></div>
+            </>}
+            {show('tb_mes_appels') && <>
+              <div className="kpi"><span className="l">Confirmées par moi</span><span className="v">{agent.confirmedToday}</span><span className="s">aujourd'hui · {agent.cancelledToday} annulée{agent.cancelledToday > 1 ? 's' : ''}</span></div>
+              <div className="kpi"><span className="l">Mon taux de confirmation</span><span className="v">{agent.rate === null ? '—' : `${agent.rate} %`}</span><span className="s">{agent.deliveredWeek} de mes commandes livrées cette semaine</span></div>
+            </>}
+            {show('tb_mes_ventes') && (
+              <div className="kpi"><span className="l">Mon chiffre livré</span><span className="v dashboard-kpi-money">{fcfa(agent.revenueToday)}</span><span className="s">aujourd'hui · {fcfa(agent.revenueWeek)} cette semaine</span></div>
+            )}
+          </div>
+        </section>
+      )}
       {(show('tb_activite') || show('tb_argent')) && <div className="kpis">
         {show('tb_activite') && <>
         <div className="kpi"><span className="l">Commandes reçues</span><span className="v">{s.received}</span><span className="s">{s.cancelled} annulée{s.cancelled > 1 ? 's' : ''}</span></div>
@@ -280,5 +380,4 @@ export default function Dashboard() {
   );
 }
 
-const DASH_ANY = (show: (k: DashPerm) => boolean) =>
-  (['tb_activite', 'tb_argent', 'tb_ventes', 'tb_audience', 'tb_paiements', 'tb_sources', 'tb_stock'] as DashPerm[]).some(show);
+const DASH_ANY = (show: (k: DashPerm) => boolean) => ALL_DASH.some(show);
