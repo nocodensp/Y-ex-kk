@@ -396,7 +396,7 @@ function Health({ status, logs }: { status: Status | null; logs: LogRow[] }) {
   useEffect(() => {
     const base = /^(localhost|127\.)/.test(location.hostname) ? SITE_URL : '';
     const get = (path: string) => fetch(`${base}${path}`, { cache: 'no-store' }).then(async (r) => ({ ok: r.ok, text: await r.text(), headers: r.headers })).catch(() => null);
-    void Promise.all([get('/sitemap.xml'), get('/robots.txt'), get('/46ec87989e366419b25cbda3a428452b.txt'), get('/p/__test-seo__')]).then(([sm, rb, key, nf]) => {
+    void Promise.all([get('/sitemap.xml'), get('/robots.txt'), get('/46ec87989e366419b25cbda3a428452b.txt'), get('/p/verification-produit-inexistant-yn')]).then(([sm, rb, key, nf]) => {
       const urls = sm?.ok ? (sm.text.match(/<loc>/g) ?? []).length : 0;
       setChecks([
         { k: 'sitemap', ok: sm ? sm.ok && urls > 0 : null, text: sm ? (sm.ok ? `Plan du site en ligne : ${urls} adresse${urls > 1 ? 's' : ''} (accueil, catégories, produits)` : 'Plan du site injoignable') : 'Plan du site : vérification impossible depuis cet ordinateur' },

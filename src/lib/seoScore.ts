@@ -24,7 +24,7 @@ export function googleTitle(name: string, price: number, oldPrice: number | null
 }
 
 function section(key: string, label: string, checks: SeoCheck[]): SeoSection {
-  return { key, label, checks, score: checks.reduce((a, c) => a + (c.ok ? c.points : 0), 0), max: checks.reduce((a, c) => a + c.max, 0) };
+  return { key, label, checks, score: checks.reduce((a, c) => a + c.points, 0), max: checks.reduce((a, c) => a + c.max, 0) };
 }
 const c = (ok: boolean, max: number, text: string, partial = 0): SeoCheck => ({ ok, points: ok ? max : partial, max, text });
 
