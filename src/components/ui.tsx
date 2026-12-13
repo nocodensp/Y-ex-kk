@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import type { OrderStatus } from '../lib/supabase';
 import { STATUS_LABEL } from '../lib/format';
 
-type IconName = 'bolt' | 'phone' | 'wa' | 'truck' | 'wallet' | 'shield' | 'check' | 'x' | 'pin' | 'msg' | 'back' | 'bell' | 'copy' | 'logout' | 'plus' | 'clock';
+type IconName = 'bolt' | 'phone' | 'wa' | 'truck' | 'wallet' | 'shield' | 'check' | 'x' | 'pin' | 'msg' | 'back' | 'bell' | 'copy' | 'logout' | 'plus' | 'clock' | 'store';
 
 const PATHS: Record<IconName, ReactNode> = {
   bolt: <path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="currentColor" stroke="none" />,
@@ -22,6 +22,7 @@ const PATHS: Record<IconName, ReactNode> = {
   logout: <><path d="M15 4h4v16h-4" /><path d="M10 8l-4 4 4 4M6 12h10" /></>,
   plus: <path d="M12 5v14M5 12h14" />,
   clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
+  store: <><path d="M4 9 5.5 4h13L20 9" /><path d="M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0A2.7 2.7 0 0 0 20 9" /><path d="M5.5 11.5V20h13v-8.5" /><path d="M10 20v-5h4v5" /></>,
 };
 
 export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {

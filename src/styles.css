@@ -904,3 +904,8 @@ html.has-pwa-prompt .cash { bottom: calc(80px + env(safe-area-inset-bottom)); }
 .seo-auth-row .seo-bar span { background: var(--violet-txt); }
 .seo-auth-row.me .seo-bar span { background: var(--orange); }
 .seo-trend-up { color: var(--ok); } .seo-trend-down { color: var(--ko); }
+
+/* raccourcis entre la boutique et l'espace équipe */
+.pub-head a.pub-staff { color: #fff; font: 600 13px var(--display); text-decoration: none; display: inline-flex; gap: 6px; align-items: center; padding: 6px 10px; border-radius: 999px; background: rgba(255,255,255,.14); }
+.pub-head a.pub-staff:hover, .pub-head a.pub-staff:focus-visible { background: rgba(255,255,255,.24); }
+@media (max-width: 400px) { .pub-head a.pub-staff span { display: none; } }

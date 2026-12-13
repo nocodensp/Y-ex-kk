@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Navigate, NavLink, useLocation } from 'react-router-dom';
+import { Link, Navigate, NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../../lib/auth';
 import { can, homeFor, isPending, PERMS, ROLE_LABEL, type Perm } from '../../lib/perms';
 import { enablePush, pushState, type PushState } from '../../lib/push';
@@ -59,6 +59,9 @@ export function StaffLayout({ need, children }: { need: Perm; children: ReactNod
         <div className="wrap">
           <img src="/logo-blanc.svg" alt="Yéex Ñàkk" />
           <div className="who"><b>{profile.full_name || 'Équipe'}</b>{profile.is_owner ? 'Administrateur principal' : ROLE_LABEL[profile.role]}</div>
+          <Link className="icon-btn staff-shop-btn" to="/" style={{ background: 'rgba(255,255,255,.12)', color: '#fff' }} aria-label="Voir la boutique" title="Voir la boutique">
+            <Icon name="store" />
+          </Link>
           <StaffBell userId={profile.id} />
           <ThemeSwitch />
           <button className="icon-btn" style={{ background: 'rgba(255,255,255,.12)', color: '#fff' }} onClick={signOut} aria-label="Se déconnecter">

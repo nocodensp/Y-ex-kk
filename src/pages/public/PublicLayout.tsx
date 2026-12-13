@@ -3,11 +3,16 @@ import { Link } from 'react-router-dom';
 import { Icon } from '../../components/ui';
 import { phone as fmtPhone, telLink, waLink } from '../../lib/format';
 import { useSettings } from '../../lib/settings';
+import { homeFor, useAuth } from '../../lib/auth';
+import { isPending } from '../../lib/perms';
 import { ThemeSwitch } from '../../lib/theme';
 import { ClientNotifPrompt } from '../../components/ClientNotifPrompt';
 
 export function PublicLayout({ children }: { children: ReactNode }) {
   const s = useSettings();
+  const { session, profile } = useAuth();
+  // un membre de l'équipe connecté sur cet appareil retrouve son espace en un clic (les clients ne voient rien)
+  const staffHome = session && profile?.active && !isPending(profile) ? homeFor(profile) : null;
   const call = s.call_phone || s.whatsapp;
   return (
     <div className="pub">
@@ -15,6 +20,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
         <div className="wrap">
           <Link to="/" aria-label={`Accueil ${s.shop_name}`}><img src="/logo-blanc.svg" alt={s.shop_name} /></Link>
           <div className="pub-actions">
+            {staffHome && <Link className="pub-staff" to={staffHome} title="Retour à l'espace équipe"><Icon name="shield" size={18} /> <span>Mon espace</span></Link>}
             <ThemeSwitch />
             {s.whatsapp && <a className="wa" href={waLink(s.whatsapp)} target="_blank" rel="noreferrer"><Icon name="wa" size={18} /> <span>WhatsApp</span></a>}
           </div>
