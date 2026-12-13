@@ -4,6 +4,7 @@ import { Icon } from '../../components/ui';
 import { phone as fmtPhone, telLink, waLink } from '../../lib/format';
 import { useSettings } from '../../lib/settings';
 import { ThemeSwitch } from '../../lib/theme';
+import { ClientNotifPrompt } from '../../components/ClientNotifPrompt';
 
 export function PublicLayout({ children }: { children: ReactNode }) {
   const s = useSettings();
@@ -19,6 +20,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
+      <ClientNotifPrompt />
       <main className="pub-main">{children}</main>
       <footer className="pub-foot">
         <div className="wrap foot-grid">

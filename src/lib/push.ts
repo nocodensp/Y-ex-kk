@@ -1,6 +1,6 @@
-import { supabase } from './supabase';
+import { publicSupabaseUrl, supabase } from './supabase';
 
-const FN_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/notify`;
+const FN_URL = `${publicSupabaseUrl}/functions/v1/notify`;
 
 export type PushState = 'unsupported' | 'denied' | 'off' | 'on' | 'ios-install';
 

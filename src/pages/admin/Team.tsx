@@ -5,16 +5,17 @@ import { ALL_DASH, DASH_BLOCKS, DASH_GROUPS, isPending, PERMS, ROLE_LABEL, ROLE_
 import { fcfa, normalizePhone, phone as fmtPhone, startOfToday, waLink } from '../../lib/format';
 import { loadSettings, useSettings } from '../../lib/settings';
 import { Icon, Modal } from '../../components/ui';
+import { CustomerNotifs } from './CustomerNotifs';
 
 interface Invitation {
   token: string; role: Role; full_name: string; permissions: string[]; zone_ids: string[];
   created_at: string; expires_at: string; used_at: string | null; used_by: string | null;
 }
 
-type Tab = 'membres' | 'invitations' | 'boutique' | 'guide';
+type Tab = 'membres' | 'invitations' | 'boutique' | 'notifications' | 'guide';
 const TABS: { k: Tab; l: string }[] = [
   { k: 'membres', l: 'Membres' }, { k: 'invitations', l: 'Invitations' },
-  { k: 'boutique', l: 'Boutique' }, { k: 'guide', l: 'Comment inviter' },
+  { k: 'boutique', l: 'Boutique' }, { k: 'notifications', l: 'Notifications clients' }, { k: 'guide', l: 'Comment inviter' },
 ];
 
 const inviteUrl = (token: string) => `${location.origin}/rejoindre/${token}`;
@@ -192,6 +193,7 @@ export default function Team() {
       )}
 
       {tab === 'boutique' && <ShopSettings />}
+      {tab === 'notifications' && <CustomerNotifs />}
 
       {tab === 'guide' && (
         <div className="card stack guide">

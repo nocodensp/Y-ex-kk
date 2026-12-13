@@ -10,6 +10,7 @@ import { arrivalText, freeItemsFor, offerOf } from '../../lib/price';
 import { isNetworkError, OUTBOX_RESULT, queueOrder, registerOrderBackgroundSync, signalOutboxChanged, type OrderPayload, type SentOrder } from '../../lib/offlineOrders';
 import { cacheProducts, cacheZones, readCachedProduct, readCachedZones } from '../../lib/publicCatalogCache';
 import { trackStoreEvent } from '../../lib/storeAnalytics';
+import { watchProduct } from '../../lib/device';
 
 const OTHER = '__autre__';
 
@@ -128,6 +129,8 @@ export default function ProductPage() {
       setDone({ status: 'pending', id, total: subtotal + fee });
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
+    // réservation : cet appareil sera prévenu quand le produit arrive
+    if (product.availability === 'bientot') void watchProduct(product.id);
     try {
       if (!navigator.onLine) { await keepOffline(); return; }
       const { data, error } = await supabase.rpc('place_order', { ...payload, p_client_request_id: requestId });

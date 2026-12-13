@@ -342,6 +342,8 @@ export default function Dashboard() {
         </div>
       </section>}
 
+      {show('tb_installations') && <InstallStats />}
+
       <div className="grid2">
         {show('tb_argent') && <div className="card stack">
           <h2 style={{ fontSize: 17 }}>Argent à récupérer</h2>
@@ -381,3 +383,79 @@ export default function Dashboard() {
 }
 
 const DASH_ANY = (show: (k: DashPerm) => boolean) => ALL_DASH.some(show);
+
+interface DeviceStats {
+  installed_total: number; android: number; ios: number; ordinateur: number; autre: number;
+  installed_today: number; installed_7d: number; installed_30d: number; active_30d: number;
+  push_on: number; push_denied: number; devices_total: number; by_day: { day: string; n: number }[];
+}
+
+/** Bloc « Installations de l'application » */
+function InstallStats() {
+  const [st, setSt] = useState<DeviceStats | null>(null);
+  const [err, setErr] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    const load = async () => {
+      const { data, error } = await supabase.rpc('device_stats');
+      if (!alive) return;
+      if (error) setErr(true); else { setErr(false); setSt(data as DeviceStats); }
+    };
+    void load();
+    const t = window.setInterval(load, 60_000);
+    return () => { alive = false; window.clearInterval(t); };
+  }, []);
+  const v = (n: number | undefined) => (st ? n ?? 0 : '…');
+  const max = Math.max(1, ...(st?.by_day ?? []).map((d) => d.n));
+  const parts = st ? [
+    { k: 'Android', n: st.android, c: '#3ddc84' },
+    { k: 'iPhone', n: st.ios, c: '#9aa0a6' },
+    { k: 'Ordinateur', n: st.ordinateur, c: 'var(--violet)' },
+    { k: 'Autre', n: st.autre, c: 'var(--orange)' },
+  ] : [];
+  return (
+    <section className="dashboard-insights install-insights">
+      <div className="dashboard-insights-head">
+        <div><h2>Installations de l’application</h2><p className="muted small">Appareils où Yéex Ñàkk est installée · données anonymes</p></div>
+        <span className="audience-updated">Actualisation automatique · 1 min</span>
+      </div>
+      {err && <div className="audience-error">Chiffres indisponibles. Vérifie que la migration Supabase 0015 est appliquée.</div>}
+      <div className="dashboard-week-kpis audience-kpis">
+        <div className="kpi"><span className="l">Installée sur</span><span className="v">{v(st?.installed_total)}</span><span className="s">appareil{(st?.installed_total ?? 0) > 1 ? 's' : ''} au total</span></div>
+        <div className="kpi"><span className="l">Nouvelles installations</span><span className="v">{v(st?.installed_today)}</span><span className="s">aujourd’hui · {st?.installed_7d ?? 0} en 7 jours · {st?.installed_30d ?? 0} en 30 jours</span></div>
+        <div className="kpi"><span className="l">Toujours utilisée</span><span className="v">{v(st?.active_30d)}</span><span className="s">ouverte dans les 30 derniers jours</span></div>
+        <div className="kpi"><span className="l">Alertes acceptées</span><span className="v">{v(st?.push_on)}</span><span className="s">{st?.push_denied ?? 0} ont refusé · {st?.devices_total ?? 0} appareils venus</span></div>
+      </div>
+      <div className="dashboard-charts">
+        <div className="card dashboard-chart-card">
+          <div className="dashboard-card-head"><div><h3>Sur quels appareils</h3><p className="muted small">Répartition des installations</p></div></div>
+          {!st || st.installed_total === 0 ? <p className="dashboard-chart-empty">Les premières installations apparaîtront ici.</p> : (
+            <div className="stack" style={{ gap: 10 }}>
+              <div className="install-split" aria-hidden="true">{parts.filter((p) => p.n > 0).map((p) => <i key={p.k} style={{ flex: p.n, background: p.c }} />)}</div>
+              {parts.map((p) => (
+                <div key={p.k} className="row small" style={{ justifyContent: 'space-between' }}>
+                  <span><i className="install-dot" style={{ background: p.c }} /> {p.k}</span>
+                  <b>{p.n} <span className="muted">· {Math.round((p.n / st.installed_total) * 100)} %</span></b>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="card dashboard-chart-card">
+          <div className="dashboard-card-head"><div><h3>Installations par jour</h3><p className="muted small">14 derniers jours</p></div><span className="dashboard-chart-unit">Appareils</span></div>
+          {!st ? <p className="dashboard-chart-empty">Chargement…</p> : (
+            <div className="audience-bars" role="list" aria-label="Installations quotidiennes">
+              {st.by_day.map((d) => (
+                <div key={d.day} className="audience-bar-col" role="listitem" title={`${d.day} : ${d.n} installation${d.n > 1 ? 's' : ''}`}>
+                  <div className="audience-bar-track"><i style={{ height: `${d.n ? Math.max(6, (d.n / max) * 100) : 0}%` }} /></div>
+                  <small>{d.day.slice(-2)}</small>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+      <p className="audience-footnote">Un téléphone ne prévient pas quand l’application est désinstallée : « Toujours utilisée » donne le nombre réel d’appareils actifs.</p>
+    </section>
+  );
+}

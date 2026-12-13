@@ -68,6 +68,57 @@ async function send(userIds: string[], payload: Record<string, unknown>) {
   return sent;
 }
 
+interface Device { id: string; push_endpoint: string; push_p256dh: string; push_auth: string; day: string | null; day_count: number }
+
+/** Notifications clients : envoie tout ce qui attend dans la file customer_notifications */
+async function sendCustomerQueue() {
+  const now = new Date().toISOString();
+  const { data: due } = await sb.from('customer_notifications').update({ status: 'envoi' })
+    .eq('status', 'en_attente').lte('scheduled_for', now).select('*');
+  if (!due?.length) return 0;
+  const { data: st } = await sb.from('settings').select('customer_notif').eq('id', 1).maybeSingle();
+  const maxPerDay = Math.max(1, Number((st?.customer_notif as { max_per_day?: number } | null)?.max_per_day) || 3);
+  const today = now.slice(0, 10);
+  const appServer = await webpush.ApplicationServer.new({ contactInformation: CONTACT, vapidKeys: await vapidKeys() });
+  let total = 0;
+  for (const n of due) {
+    let q = sb.from('devices').select('id,push_endpoint,push_p256dh,push_auth,day,day_count').not('push_endpoint', 'is', null);
+    if (n.kind === 'test' || (n.kind === 'manuel' && n.target_device)) q = q.eq('id', n.target_device);
+    else q = q.eq('push_status', 'on');
+    let devices = ((await q).data ?? []) as Device[];
+    if (n.kind === 'arrivee') {
+      // seulement les appareils qui ont réservé ce produit
+      const { data: w } = await sb.from('device_watches').select('device_id').eq('product_id', n.product_id);
+      const ids = new Set((w ?? []).map((x) => x.device_id));
+      devices = devices.filter((d) => ids.has(d.id));
+    } else if (n.kind !== 'test') {
+      // pas plus de N notifications par jour et par appareil
+      devices = devices.filter((d) => d.day !== today || d.day_count < maxPerDay);
+    }
+    const ok: string[] = [];
+    const payload = JSON.stringify({ title: n.title, body: n.body, url: n.url, tag: `client-${n.kind}-${n.product_id ?? n.id}` });
+    for (let i = 0; i < devices.length; i += 50) {
+      await Promise.all(devices.slice(i, i + 50).map(async (d) => {
+        try {
+          const sub = appServer.subscribe({ endpoint: d.push_endpoint, keys: { p256dh: d.push_p256dh, auth: d.push_auth } });
+          await sub.pushTextMessage(payload, { urgency: webpush.Urgency.Normal, ttl: 86400 });
+          ok.push(d.id);
+        } catch (e) {
+          if (e instanceof webpush.PushMessageError && e.isGone()) {
+            await sb.from('devices').update({ push_endpoint: null, push_status: 'off' }).eq('id', d.id);
+          } else console.error('push client', d.id, String(e));
+        }
+      }));
+    }
+    if (ok.length && n.kind !== 'test' && n.kind !== 'arrivee') await sb.rpc('devices_bump', { p_ids: ok });
+    await sb.from('customer_notifications').update({
+      status: devices.length && !ok.length ? 'echec' : 'envoye', sent_at: new Date().toISOString(), targeted: devices.length, delivered: ok.length,
+    }).eq('id', n.id);
+    total += ok.length;
+  }
+  return total;
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
   try {
@@ -87,6 +138,7 @@ Deno.serve(async (req) => {
     }
     const body = await req.json();
     const { order_id, member_id } = body;
+    if (body.event === 'customer_queue') return json({ ok: true, sent: await sendCustomerQueue() });
     const METHOD: Record<string, string> = { especes: 'en main propre', wave: 'par Wave', orange_money: 'par Orange Money', autre: '' };
     if (body.event === 'cash_declared' && body.driver_id) {
       // le livreur dit avoir envoyé l'argent : la boutique doit vérifier puis confirmer

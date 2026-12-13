@@ -1,7 +1,7 @@
 import type { Profile, Role } from './supabase';
 
 export type DashPerm =
-  | 'tb_activite' | 'tb_argent' | 'tb_ventes' | 'tb_audience' | 'tb_paiements' | 'tb_sources' | 'tb_stock'
+  | 'tb_activite' | 'tb_argent' | 'tb_ventes' | 'tb_audience' | 'tb_installations' | 'tb_paiements' | 'tb_sources' | 'tb_stock'
   | 'tb_mes_livraisons' | 'tb_mon_argent' | 'tb_mes_gains'
   | 'tb_file_appels' | 'tb_mes_appels' | 'tb_mes_ventes';
 export type Perm = 'tableau_de_bord' | 'commandes' | 'appels' | 'livraison' | 'produits' | 'zones' | 'equipe' | DashPerm;
@@ -20,6 +20,7 @@ export const DASH_BLOCKS: { key: DashPerm; group: DashGroup; label: string; help
   { key: 'tb_ventes', group: 'boutique', label: 'Ventes de la semaine', help: 'Chiffre de la semaine, encaissements par jour, meilleures ventes.', money: true },
   { key: 'tb_paiements', group: 'boutique', label: 'Frais à verser aux livreurs', help: 'Ce que la boutique doit à chaque livreur.', money: true },
   { key: 'tb_audience', group: 'boutique', label: 'Audience de la boutique', help: 'Visites et produits les plus consultés.' },
+  { key: 'tb_installations', group: 'boutique', label: 'Installations de l’application', help: 'Combien de personnes ont installé l’application (téléphone, iPhone, ordinateur) et acceptent les alertes.' },
   { key: 'tb_sources', group: 'boutique', label: "D'où viennent les commandes", help: 'Facebook, WhatsApp, TikTok, lien direct…' },
   { key: 'tb_stock', group: 'boutique', label: 'Stock bas', help: 'Produits bientôt épuisés.' },
   { key: 'tb_mes_livraisons', group: 'livreur', label: 'Mes livraisons', help: "Colis à livrer maintenant, en route, livrés aujourd'hui et cette semaine." },
