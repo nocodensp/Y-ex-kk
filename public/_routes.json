@@ -1,7 +1,9 @@
 {
   "version": 1,
   "include": [
-    "/p/*"
+    "/",
+    "/p/*",
+    "/sitemap.xml"
   ],
   "exclude": []
 }

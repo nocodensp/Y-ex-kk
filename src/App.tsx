@@ -17,6 +17,9 @@ import Products from './pages/admin/Products';
 import Team from './pages/admin/Team';
 import Zones from './pages/admin/Zones';
 import DriverPayouts from './pages/admin/DriverPayouts';
+import { useStaffNoindex } from './lib/seo';
+
+function SeoGuard() { useStaffNoindex(); return null; }
 
 function NotConfigured() {
   return (
@@ -38,6 +41,7 @@ export default function App() {
       <OfflineSupport />
       <AuthProvider>
         <BrowserRouter>
+          <SeoGuard />
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/p/:slug" element={<ProductPage />} />

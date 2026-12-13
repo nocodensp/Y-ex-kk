@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { supabase, errorMessage, type Product } from '../../lib/supabase';
 import { fcfa, publicOrigin, slugify } from '../../lib/format';
+import { snippet } from '../../lib/seo';
 import { PRODUCT_CATEGORIES } from '../../lib/categories';
 import { toEmbed } from '../../lib/video';
 import { Empty, Icon, Modal, Spinner } from '../../components/ui';
@@ -340,6 +341,7 @@ function Editor({ product, categories, onClose, onSaved }: { product: Product | 
         <label className="field"><span>Description</span>
           <textarea className="textarea" value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Marque, modèle, caractéristiques utiles, garantie…" />
         </label>
+        <SeoPreview name={name} slug={slug} price={Number(price || 0)} desc={desc} photos={photos.length} category={category} />
         <label className="field"><span>Comment l'utiliser (facultatif)</span>
           <textarea className="textarea" value={usage} onChange={(e) => setUsage(e.target.value)} placeholder={'1. Brancher le ventilateur\n2. Choisir la vitesse…'} />
         </label>
@@ -392,5 +394,27 @@ function Editor({ product, categories, onClose, onSaved }: { product: Product | 
         </div>
       </form>
     </Modal>
+  );
+}
+
+/** Aperçu du résultat Google et petits conseils pour bien référencer le produit. */
+function SeoPreview({ name, slug, price, desc, photos, category }: { name: string; slug: string; price: number; desc: string; photos: number; category: string }) {
+  const words = desc.trim() ? desc.trim().split(/\s+/).length : 0;
+  const title = `${name || 'Nom du produit'} à ${fcfa(price)} — Dakar | Yéex Ñàkk`;
+  const text = snippet(`${name} à ${fcfa(price)}. ${desc} Livraison en 24 h à Dakar, paiement à la livraison.`);
+  const tips = [
+    { ok: name.trim().length >= 15, t: 'Nom précis : marque + modèle + caractéristique (ex. « Mixeur Moulinex 1,5 L 600 W »)' },
+    { ok: words >= 60, t: `Description d'au moins 60 mots (${words} pour l'instant)` },
+    { ok: photos >= 3, t: `Au moins 3 photos nettes (${photos})` },
+    { ok: !!category.trim() && category.trim() !== 'Divers', t: 'Une catégorie précise' },
+  ];
+  return (
+    <div className="seo-preview" aria-label="Aperçu sur Google">
+      <small className="muted">Aperçu sur Google</small>
+      <div className="seo-url">yeexnakk.com › p › {slug || 'lien-du-produit'}</div>
+      <div className="seo-title">{title}</div>
+      <div className="seo-desc">{text}</div>
+      <ul className="seo-tips">{tips.map((x) => <li key={x.t} className={x.ok ? 'ok' : ''}>{x.ok ? '✓' : '○'} {x.t}</li>)}</ul>
+    </div>
   );
 }

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { supabase, errorMessage, type Product, type Zone } from '../../lib/supabase';
 import { fcfa, normalizePhone, phone as fmtPhone, waLink } from '../../lib/format';
+import { setSeo, snippet } from '../../lib/seo';
 import { Countdown, FlashBadge, Icon, Modal, StockMeter } from '../../components/ui';
 import { PublicLayout } from './PublicLayout';
 import { useSettings } from '../../lib/settings';
@@ -43,7 +44,9 @@ export default function ProductPage() {
     let active = true;
     const show = (prod: Product, z: Zone[]) => {
       setProduct(prod); setZones([...z].sort((a, b) => a.sort_order - b.sort_order)); setState('ready');
-      document.title = `${prod.name} — Yéex Ñàkk`;
+      const price = prod.flash_ends_at && new Date(prod.flash_ends_at) < new Date() && prod.flash_end_action === 'prix_normal' && prod.old_price ? prod.old_price : prod.price;
+      const pct = price === prod.price && prod.old_price && prod.old_price > prod.price && !(prod.flash_ends_at && new Date(prod.flash_ends_at) < new Date()) ? Math.round((1 - prod.price / prod.old_price) * 100) : 0;
+      setSeo({ title: `${prod.name} à ${fcfa(price)}${pct ? ` (−${pct} %)` : ''} — Dakar | Yéex Ñàkk`, description: snippet(`${prod.name} à ${fcfa(price)}. ${prod.description} Livraison en 24 h à Dakar, paiement à la livraison.`), path: `/p/${prod.slug}` });
     };
     // 1) affichage immédiat depuis le téléphone ; 2) la base n'est consultée que si les données ont vieilli
     const load = async (force = false) => {
@@ -256,7 +259,7 @@ export default function ProductPage() {
             <div className="thumbs">
               {media.map((m, i) => (
                 <button key={m.kind === 'photo' ? m.src : 'video'} className={`${i === photo ? 'on' : ''} ${m.kind === 'video' ? 'thumb-video' : ''}`} onClick={() => setPhoto(i)} aria-label={m.kind === 'video' ? 'Vidéo du produit' : `Photo ${i + 1}`}>
-                  {m.kind === 'photo' ? <img src={m.src} alt="" /> : <><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg><span>Vidéo</span></>}
+                  {m.kind === 'photo' ? <img src={m.src} alt={`${product.name} — miniature`} /> : <><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg><span>Vidéo</span></>}
                 </button>
               ))}
             </div>

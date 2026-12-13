@@ -1,0 +1,11 @@
+# Yéex Ñàkk — ventes flash à Dakar
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /appels
+Disallow: /livraison
+Disallow: /connexion
+Disallow: /rejoindre
+Disallow: /en-attente
+
+Sitemap: https://yeexnakk.com/sitemap.xml

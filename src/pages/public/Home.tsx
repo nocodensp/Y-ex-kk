@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Link, useSearchParams } from 'react-router-dom';
 import { supabase, type Banner, type Product } from '../../lib/supabase';
 import { fcfa } from '../../lib/format';
+import { setSeo } from '../../lib/seo';
 import { Countdown, FlashBadge, Icon } from '../../components/ui';
 import { PublicLayout } from './PublicLayout';
 import { arrivalText, offerOf } from '../../lib/price';
@@ -25,7 +26,11 @@ export default function Home() {
   const link = (p: Product) => `/p/${p.slug}${src ? `?src=${encodeURIComponent(src)}` : ''}`;
 
   useEffect(() => {
-    document.title = 'Yéex Ñàkk — Ventes flash à Dakar';
+    if (cat) setSeo({ title: `${cat} à Dakar — ventes flash | Yéex Ñàkk`, description: `${cat} à prix cassés à Dakar. Livraison en 24 h, paiement à la livraison. Qui tarde, perd !`, path: `/?categorie=${encodeURIComponent(cat)}` });
+    else setSeo({ title: 'Yéex Ñàkk — Ventes flash à Dakar · Paiement à la livraison', description: 'Ventes flash chaque jour à Dakar : téléphones, électroménager, beauté, mode et plus à prix cassés. Livraison en 24 h, paiement à la livraison (espèces, Wave, Orange Money). Qui tarde, perd !', path: '/' });
+  }, [cat]);
+
+  useEffect(() => {
     trackStoreEvent('page_view');
     let active = true;
     const notExpired = (list: Banner[]) => list.filter((b) => !b.ends_at || new Date(b.ends_at) > new Date());
@@ -224,7 +229,7 @@ function ProductCard({ p, to, now, featured = false }: { p: Product; to: string;
     <Link to={to} onClick={() => trackStoreEvent('product_click', p.slug)}
       className={`pcard ${of.preorder ? 'soon' : ''} ${left <= 0 ? 'out' : ''} ${featured ? 'is-featured' : ''}`}>
       <div className="ph">
-        {p.photos[0] ? <img src={p.photos[0]} alt="" loading="lazy" /> : <span className="muted small">Photo à venir</span>}
+        {p.photos[0] ? <img src={p.photos[0]} alt={p.name} loading="lazy" /> : <span className="muted small">Photo à venir</span>}
         {of.preorder ? <span className="soon-ribbon">Arrive bientôt</span>
           : of.flashLive && left > 0 ? <span className="tl"><FlashBadge /></span>
           : featured ? <span className="tl"><span className="badge-vedette">★ Vedette</span></span> : null}
@@ -254,7 +259,7 @@ function BestDeal({ p, to, now }: { p: Product; to: string; now: number }) {
     <section className="best-deal" aria-label="La meilleure promo du moment">
       <Link to={to} className="best-card" onClick={() => trackStoreEvent('product_click', p.slug)}>
         <div className="best-img">
-          {p.photos[0] && <img src={p.photos[0]} alt="" />}
+          {p.photos[0] && <img src={p.photos[0]} alt={p.name} />}
           <span className="best-off">−{of.discount}&nbsp;%</span>
         </div>
         <div className="best-tx">
