@@ -8,6 +8,7 @@ import { toEmbed } from '../../lib/video';
 import { Empty, Icon, Modal, Spinner } from '../../components/ui';
 import { compress } from '../../lib/image';
 import Banners from './Banners';
+import { useLiveRefresh } from '../../lib/useLiveRefresh';
 
 const SOURCES = [{ k: 'fb', l: 'Facebook' }, { k: 'ig', l: 'Instagram' }, { k: 'wa', l: 'WhatsApp' }, { k: 'tt', l: 'TikTok' }];
 
@@ -22,11 +23,8 @@ export default function Products() {
 
   const load = () => supabase.from('products').select('*').is('archived_at', null).order('created_at', { ascending: false })
     .then(({ data }) => setList((data ?? []) as Product[]));
-  useEffect(() => {
-    load();
-    const ch = supabase.channel('products-admin').on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, load).subscribe();
-    return () => { supabase.removeChannel(ch); };
-  }, []);
+  useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useLiveRefresh(load, { tables: ['products'] });
 
   async function templateExcel() {
     setExcelBusy(true); setExcelFeedback(null);

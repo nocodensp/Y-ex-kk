@@ -75,7 +75,11 @@ export default function ProductPage() {
     const onOffline = () => setOnline(false);
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
-    return () => { active = false; window.removeEventListener('online', onOnline); window.removeEventListener('offline', onOffline); };
+    // stock, prix et fin de vente flash relus au retour sur la page et chaque minute tant qu'elle est affichée
+    const onVisible = () => { if (document.visibilityState === 'visible') void load(); };
+    document.addEventListener('visibilitychange', onVisible);
+    const tick = window.setInterval(onVisible, 60_000);
+    return () => { active = false; window.clearInterval(tick); document.removeEventListener('visibilitychange', onVisible); window.removeEventListener('online', onOnline); window.removeEventListener('offline', onOffline); };
   }, [slug]);
 
   useEffect(() => {

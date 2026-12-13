@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase, type Order } from './supabase';
 import { notify } from './notify';
+import { useLiveRefresh } from './useLiveRefresh';
 
 interface Options {
   /** filtre appliqué à la requête (ex. statuts) */
@@ -37,17 +38,9 @@ export function useOrders({ build, alertWhen, deps = [] }: Options) {
     setLoading(false);
   }, deps); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
-    load();
-    const ch = supabase.channel(`orders-${Math.random().toString(36).slice(2)}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, () => load())
-      .subscribe();
-    // filet de sécurité si le temps réel est coupé (réseau mobile)
-    const t = setInterval(load, 60000);
-    const onVis = () => { if (document.visibilityState === 'visible') load(); };
-    document.addEventListener('visibilitychange', onVis);
-    return () => { supabase.removeChannel(ch); clearInterval(t); document.removeEventListener('visibilitychange', onVis); };
-  }, [load]);
+  useEffect(() => { void load(); }, [load]);
+  // temps réel + relecture au retour sur l'écran ; filet de sécurité toutes les 45 s si le temps réel est coupé (réseau mobile)
+  useLiveRefresh(load, { tables: ['orders'], every: 45_000 });
 
   return { orders, loading, error, reload: load };
 }

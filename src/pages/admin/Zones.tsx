@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { supabase, errorMessage, type Zone } from '../../lib/supabase';
 import { fcfa } from '../../lib/format';
 import { Modal } from '../../components/ui';
+import { useLiveRefresh } from '../../lib/useLiveRefresh';
 
 export default function Zones() {
   const [zones, setZones] = useState<Zone[]>([]);
@@ -10,7 +11,8 @@ export default function Zones() {
   const [err, setErr] = useState<string | null>(null);
   const [editing, setEditing] = useState<Zone | null>(null);
   const load = () => supabase.from('zones').select('*').order('sort_order').order('name').then(({ data }) => setZones((data ?? []) as Zone[]));
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useLiveRefresh(load, { tables: ['zones'] });
 
   async function add() {
     setErr(null);

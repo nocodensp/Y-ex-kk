@@ -103,7 +103,7 @@ export function CustomerNotifs() {
     void loadList();
     void clientPushState().then(setPush);
     supabase.rpc('device_stats').then(({ data }) => { if (data) setAudience((data as { push_on: number }).push_on); });
-    const t = window.setInterval(loadList, 20_000);
+    const t = window.setInterval(() => { if (document.visibilityState === 'visible') void loadList(); }, 20_000);
     return () => window.clearInterval(t);
   }, [loadList]);
 

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { supabase, errorMessage, type Banner, type Product } from '../../lib/supabase';
 import { compress } from '../../lib/image';
 import { Empty, Modal } from '../../components/ui';
+import { useLiveRefresh } from '../../lib/useLiveRefresh';
 
 /** Les annonces : grandes bandes image en haut de la boutique (nouveau produit, promo du moment…) */
 export default function Banners({ products }: { products: Product[] }) {
@@ -10,7 +11,8 @@ export default function Banners({ products }: { products: Product[] }) {
   const [err, setErr] = useState<string | null>(null);
   const load = () => supabase.from('banners').select('*').order('sort_order').order('created_at', { ascending: false })
     .then(({ data, error }) => { if (error) setErr(errorMessage(error)); setList((data ?? []) as Banner[]); });
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useLiveRefresh(load, { tables: ['banners'] });
 
   async function toggle(b: Banner) {
     const { error } = await supabase.from('banners').update({ active: !b.active }).eq('id', b.id);

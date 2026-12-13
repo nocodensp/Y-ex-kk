@@ -68,7 +68,9 @@ export default function Home() {
     const onVisible = () => { if (document.visibilityState === 'visible') { void load(); loadBanners(); } };
     window.addEventListener('online', onOnline);
     document.addEventListener('visibilitychange', onVisible);
-    return () => { active = false; window.removeEventListener('online', onOnline); document.removeEventListener('visibilitychange', onVisible); };
+    // boutique laissée ouverte : stock et prix relus au plus une fois par minute, seulement si l'écran est affiché
+    const tick = window.setInterval(() => { if (document.visibilityState === 'visible') { void load(); loadBanners(); } }, 60_000);
+    return () => { active = false; window.clearInterval(tick); window.removeEventListener('online', onOnline); document.removeEventListener('visibilitychange', onVisible); };
   }, []);
 
   const now = Date.now();

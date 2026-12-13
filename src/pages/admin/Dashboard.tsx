@@ -7,6 +7,7 @@ import { Spinner } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { ALL_DASH, can, type DashPerm } from '../../lib/perms';
 import { EMPTY_STORE_ANALYTICS, loadStoreAnalytics, type StoreAnalytics } from '../../lib/storeAnalytics';
+import { useLiveRefresh } from '../../lib/useLiveRefresh';
 
 const localDayKey = (date: Date) => `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
 const shortMoney = (n: number) => n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)} M` : n >= 1_000 ? `${Math.round(n / 1_000)} k` : String(n);
@@ -58,10 +59,13 @@ export default function Dashboard() {
   const [audienceError, setAudienceError] = useState(false);
   const [audienceLoading, setAudienceLoading] = useState(true);
   const canAudience = show('tb_audience');
-  useEffect(() => {
+  const loadRefs = () => {
     supabase.from('products').select('*').eq('active', true).then(({ data }) => setProducts((data ?? []) as Product[]));
     supabase.from('profiles').select('*').then(({ data }) => setDrivers((data ?? []) as Profile[]));
-  }, []);
+  };
+  useEffect(loadRefs, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // stock bas, meilleures ventes, livreurs : suivent les changements sans recharger la page
+  useLiveRefresh(loadRefs, { tables: ['products', 'profiles'], every: 120_000 });
   useEffect(() => {
     if (!canAudience) return;
     let active = true;
@@ -402,7 +406,7 @@ function InstallStats() {
       if (error) setErr(true); else { setErr(false); setSt(data as DeviceStats); }
     };
     void load();
-    const t = window.setInterval(load, 60_000);
+    const t = window.setInterval(() => { if (document.visibilityState === 'visible') void load(); }, 60_000);
     return () => { alive = false; window.clearInterval(t); };
   }, []);
   const v = (n: number | undefined) => (st ? n ?? 0 : '…');

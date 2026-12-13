@@ -6,6 +6,7 @@ import { fcfa, normalizePhone, phone as fmtPhone, publicOrigin, startOfToday, wa
 import { loadSettings, useSettings } from '../../lib/settings';
 import { Icon, Modal } from '../../components/ui';
 import { CustomerNotifs } from './CustomerNotifs';
+import { useLiveRefresh } from '../../lib/useLiveRefresh';
 
 interface Invitation {
   token: string; role: Role; full_name: string; permissions: string[]; zone_ids: string[];
@@ -37,11 +38,14 @@ export default function Team() {
   const loadTeam = () => supabase.from('profiles').select('*').order('created_at').then(({ data }) => setTeam((data ?? []) as Profile[]));
   const loadInvites = () => supabase.from('invitations').select('*').order('created_at', { ascending: false }).limit(100)
     .then(({ data }) => setInvites((data ?? []) as Invitation[]));
-  useEffect(() => {
+  const loadAll = () => {
     loadTeam(); loadInvites();
     supabase.from('zones').select('*').order('sort_order').then(({ data }) => setZones((data ?? []) as Zone[]));
     supabase.from('orders').select('*').gte('updated_at', startOfToday()).then(({ data }) => setToday((data ?? []) as Order[]));
-  }, []);
+  };
+  useEffect(loadAll, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // nouvelle demande d'accès, invitation utilisée, activité du jour : visibles sans recharger la page
+  useLiveRefresh(loadAll, { tables: ['profiles', 'invitations', 'orders'] });
 
   const zoneNames = (ids: string[]) => ids.map((id) => zones.find((z) => z.id === id)?.name).filter(Boolean).join(', ');
   const nameOf = (id: string | null) => team.find((p) => p.id === id)?.full_name ?? '—';

@@ -5,6 +5,7 @@ import { SITE_URL } from '../../lib/format';
 import { scoreOf, type SeoResult } from '../../lib/seoScore';
 import { SeoBadge, SeoScorePanel } from '../../components/SeoScore';
 import { Empty, Icon, Modal, Spinner } from '../../components/ui';
+import { useLiveRefresh } from '../../lib/useLiveRefresh';
 
 interface Stat { day: string; clicks: number; impressions: number; ctr: number; position: number }
 interface PageStat extends Stat { page: string }
@@ -74,6 +75,7 @@ export default function Seo() {
     setAuthority((a.data ?? []) as Authority[]); setLogs((l.data ?? []) as LogRow[]); setStatus((st.data ?? null) as Status | null);
   }, []);
   useEffect(() => { void load(); }, [load]);
+  useLiveRefresh(load, { tables: ['products'], every: 5 * 60_000 });
 
   async function syncNow() {
     setSyncMsg(null);
