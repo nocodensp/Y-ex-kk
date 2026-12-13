@@ -1010,3 +1010,6 @@ html.has-pwa-prompt .cash { bottom: calc(80px + env(safe-area-inset-bottom)); }
 .risk-badge.r-high { background: color-mix(in srgb, var(--ko) 15%, transparent); color: var(--ko); }
 .kit-canvas { width: 100%; max-width: 420px; aspect-ratio: 1; border-radius: 14px; border: 1px solid var(--ligne); display: block; margin: 0 auto; }
 .kit-text { white-space: pre-wrap; background: var(--surface-2); border: 1px solid var(--ligne); border-radius: 12px; padding: 10px; font-size: 14px; }
+/* la barre du bas reste visible au-dessus du panneau ; « Tableau de bord » aligné avec les menus */
+@media (max-width: 700px) { .bnav { z-index: 50; } }
+.gnav .wrap > a { display: inline-flex; align-items: center; }
