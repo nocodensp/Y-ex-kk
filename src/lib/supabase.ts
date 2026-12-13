@@ -1,7 +1,13 @@
 import { createClient } from '@supabase/supabase-js';
 
-const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+// Projet Supabase de la boutique. La clé « publishable » est publique par conception (la sécurité
+// repose sur les règles RLS) : elle sert de valeur par défaut si l'hébergeur n'a pas de variables.
+const DEFAULT_URL = 'https://sieacvqdlrrpbnyjdhfa.supabase.co';
+const DEFAULT_KEY = 'sb_publishable_dGAkSwEFj3MuYwfYHJlQew_oSnyQ2CB';
+const envUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const envKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+const url = envUrl && !envUrl.includes('xxxx') ? envUrl : DEFAULT_URL;
+const key = envKey && !envKey.includes('xxxx') ? envKey : DEFAULT_KEY;
 
 export const isConfigured = Boolean(url && key && !url.includes('xxxx'));
 export const publicSupabaseUrl = url ?? '';

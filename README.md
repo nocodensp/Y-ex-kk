@@ -62,7 +62,7 @@ Remplace les deux valeurs entre chevrons par celles de ce projet. Sans cette con
 ### 3. Mise en ligne (Cloudflare Pages)
 1. Cloudflare → **Workers & Pages → Create → Pages → Connect to Git** → ce dépôt.
 2. Build command : `npm run build` · Output directory : `dist`
-3. Variables d'environnement : `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_SHOP_WHATSAPP` (numéro WhatsApp de la boutique, 9 chiffres).
+3. Variables d'environnement : aucune obligatoire (le projet Supabase et sa clé publique sont déjà dans le code). Facultatif : `VITE_SHOP_WHATSAPP`.
 
 ## Utilisation au quotidien
 
