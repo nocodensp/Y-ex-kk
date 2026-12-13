@@ -57,7 +57,17 @@ export function ClientNotifPrompt() {
   const [msg, setMsg] = useState<string | null>(null);
   const canPrompt = useInstallAvailable();
 
-  const refresh = useCallback(() => { void clientPushState().then(setState); }, []);
+  // La bande n'existe que tant que les alertes ne sont PAS actives : dès qu'elles le sont, elle disparaît
+  // (aucun bouton pour les couper). Si le téléphone a déjà donné l'autorisation mais que l'abonnement
+  // manque, on le refait en silence, sans rien demander ni afficher.
+  const refresh = useCallback(() => {
+    void clientPushState().then(async (s) => {
+      if (s === 'off' && 'Notification' in window && Notification.permission === 'granted') {
+        try { s = await enableClientPush(); } catch { /* réessayé à la prochaine ouverture */ }
+      }
+      setState(s);
+    });
+  }, []);
   useEffect(() => {
     refresh();
     const onFocus = () => refresh();

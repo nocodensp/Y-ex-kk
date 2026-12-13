@@ -20,6 +20,9 @@ function getSessionId() {
 export function trackStoreEvent(event: StoreEvent, productSlug: string | null = null) {
   if (!isConfigured || !navigator.onLine) return;
   if (event === 'product_click' && !productSlug) return;
+  // la base ne compte qu'une fois par session et par page : inutile de renvoyer le même événement
+  const key = `yn-tracked:${event}:${productSlug ?? ''}`;
+  try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1'); } catch { /* stockage bloqué */ }
   void supabase.rpc('record_store_analytics', {
     p_event_type: event,
     p_product_slug: productSlug,

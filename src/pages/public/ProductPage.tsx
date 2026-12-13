@@ -8,7 +8,7 @@ import { useSettings } from '../../lib/settings';
 import { toEmbed } from '../../lib/video';
 import { arrivalText, freeItemsFor, offerOf } from '../../lib/price';
 import { isNetworkError, OUTBOX_RESULT, queueOrder, registerOrderBackgroundSync, signalOutboxChanged, type OrderPayload, type SentOrder } from '../../lib/offlineOrders';
-import { cacheProducts, cacheZones, readCachedProduct, readCachedZones } from '../../lib/publicCatalogCache';
+import { cacheProducts, isFresh, markFresh, readCachedProduct, readCachedZones, replaceCachedZones, TTL } from '../../lib/publicCatalogCache';
 import { trackStoreEvent } from '../../lib/storeAnalytics';
 import { watchProduct } from '../../lib/device';
 
@@ -41,24 +41,34 @@ export default function ProductPage() {
   useEffect(() => {
     trackStoreEvent('page_view', slug);
     let active = true;
-    const load = async () => {
+    const show = (prod: Product, z: Zone[]) => {
+      setProduct(prod); setZones([...z].sort((a, b) => a.sort_order - b.sort_order)); setState('ready');
+      document.title = `${prod.name} — Yéex Ñàkk`;
+    };
+    // 1) affichage immédiat depuis le téléphone ; 2) la base n'est consultée que si les données ont vieilli
+    const load = async (force = false) => {
+      if (!slug) return;
+      const [cachedP, cachedZ] = await Promise.all([readCachedProduct(slug).catch(() => null), readCachedZones().catch(() => [] as Zone[])]);
+      if (!active) return;
+      if (cachedP) show(cachedP, cachedZ);
+      const productFresh = !force && cachedP && isFresh('products', TTL.products);
+      const zonesFresh = !force && cachedZ.length > 0 && isFresh('zones', TTL.zones);
+      if (productFresh && zonesFresh) return;
+      if (!navigator.onLine) { if (!cachedP) setState('offline'); return; }
       const [p, z] = await Promise.all([
-        supabase.from('products').select('*').eq('slug', slug).eq('active', true).maybeSingle(),
-        supabase.from('zones').select('*').eq('active', true).order('sort_order'),
+        productFresh ? Promise.resolve({ data: cachedP, error: null }) : supabase.from('products').select('*').eq('slug', slug).eq('active', true).maybeSingle(),
+        zonesFresh ? Promise.resolve({ data: cachedZ, error: null }) : supabase.from('zones').select('*').eq('active', true).order('sort_order'),
       ]);
       if (!active) return;
-      const savedProduct = p.data ?? (p.error ? await readCachedProduct(slug).catch(() => null) : null);
+      const savedProduct = (p.data as Product | null) ?? (p.error ? cachedP : null);
       if (!savedProduct) { setState(p.error ? 'offline' : 'missing'); return; }
-      const savedZones = z.data ?? await readCachedZones().catch(() => []);
-      void cacheProducts([savedProduct as Product]).catch(() => {});
-      if (z.data) void cacheZones(z.data as Zone[]).catch(() => {});
-      setProduct(savedProduct as Product);
-      setZones(savedZones as Zone[]);
-      setState('ready');
-      document.title = `${(savedProduct as Product).name} — Yéex Ñàkk`;
+      const savedZones = (z.data as Zone[] | null) ?? cachedZ;
+      if (!productFresh && p.data) void cacheProducts([savedProduct]).catch(() => {});
+      if (!zonesFresh && z.data) void replaceCachedZones(z.data as Zone[]).then(() => markFresh('zones')).catch(() => {});
+      show(savedProduct, savedZones);
     };
     void load();
-    const onOnline = () => { setOnline(true); void load(); };
+    const onOnline = () => { setOnline(true); void load(true); };
     const onOffline = () => setOnline(false);
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
@@ -170,10 +180,11 @@ export default function ProductPage() {
           {done.status === 'pending' ? (
             <div className="panel thanks">
               <div className="check" style={{ background: 'var(--lavande)', color: 'var(--violet)' }}><Icon name="clock" size={34} /></div>
-              <h1 style={{ fontStyle: 'italic', fontWeight: 800, fontSize: 26, color: 'var(--violet)', fontFamily: 'var(--display)' }}>Commande en attente de connexion</h1>
-              <span className="ref">Enregistrée sur cet appareil · envoi automatique en attente</span>
-              <p>La boutique n’a pas encore reçu cette commande. Dès que le réseau revient, l’application l’enverra automatiquement. Si la synchronisation en arrière-plan n’est pas prise en charge, elle partira à la prochaine ouverture avec internet.</p>
-              <p className="muted">Le stock et le montant final seront vérifiés au moment de l’envoi. Cette commande n’est pas encore confirmée.</p>
+              <h1 style={{ fontStyle: 'italic', fontWeight: 800, fontSize: 26, color: 'var(--violet)', fontFamily: 'var(--display)' }}>Ta commande est bien enregistrée</h1>
+              <span className="ref">Pas de connexion pour le moment · envoi automatique</span>
+              <p>Tu n’as pas de connexion internet en ce moment. <b>Ta commande est gardée sur ton téléphone et partira toute seule dès que la connexion reviendra</b>, même si tu fermes l’application.</p>
+              <p>Ensuite, on t’appelle pour confirmer la livraison. Tu n’as rien d’autre à faire.</p>
+              <p className="muted">Le stock et le montant seront vérifiés au moment de l’envoi.</p>
               <Link className="btn btn-ghost btn-block" to="/">Retour à la boutique</Link>
             </div>
           ) : done.status === 'rejected' ? (

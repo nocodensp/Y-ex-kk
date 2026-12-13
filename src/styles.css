@@ -180,7 +180,8 @@ p { margin: 0; }
 .topbar img { height: 30px; width: auto; }
 .topbar .who { margin-left: auto; font-size: 13px; color: #E4D7FF; text-align: right; line-height: 1.25; }
 .topbar .who b { color: #fff; display: block; font-weight: 600; }
-.nav { background: var(--surface); border-bottom: 1px solid var(--ligne); overflow-x: auto; }
+.nav { background: var(--surface); color: var(--encre); border-bottom: 1px solid var(--ligne); overflow-x: auto; scrollbar-width: none; box-shadow: 0 4px 12px rgba(30,20,40,.06); }
+.nav::-webkit-scrollbar { display: none; }
 .nav .wrap { display: flex; gap: 4px; }
 .nav a { padding: 14px 12px; font: 600 14px var(--display); color: var(--lilas); text-decoration: none; border-bottom: 3px solid transparent; white-space: nowrap; }
 .nav a.active { color: var(--violet-txt); border-color: var(--orange); }

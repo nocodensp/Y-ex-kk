@@ -44,8 +44,8 @@ export function OfflineSupport() {
   return (
     <aside className={`offline-status ${online ? 'is-syncing' : 'is-offline'}`} role="status" aria-live="polite">
       {!online
-        ? 'Mode hors connexion : le catalogue déjà consulté peut rester disponible. Les commandes seront mises en attente ; les espaces équipe nécessitent une connexion.'
-        : `Envoi automatique de ${pending} commande${pending > 1 ? 's' : ''} en attente…`}
+        ? `Pas de connexion : tu peux continuer à regarder la boutique et commander.${pending ? ` ${pending} commande${pending > 1 ? 's partiront' : ' partira'} dès que la connexion revient.` : ' Ta commande partira dès que la connexion revient.'}`
+        : `Connexion revenue : envoi de ${pending} commande${pending > 1 ? 's' : ''} en attente…`}
     </aside>
   );
 }

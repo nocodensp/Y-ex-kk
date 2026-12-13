@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from './supabase';
+import { isFresh, readLocal, TTL, writeLocal } from './publicCatalogCache';
 
 export interface Settings {
   shop_name: string; whatsapp: string | null; call_hours: string; delivery_promise: string;
@@ -15,20 +16,25 @@ const FALLBACK: Settings = {
   call_phone: null, address: 'Dakar, Sénégal', facebook_url: null, tiktok_url: null,
 };
 
-let cache: Settings | null = null;
+const saved = readLocal<Settings>('settings');
+let cache: Settings | null = saved ? { ...FALLBACK, ...saved } : null;
 let pending: Promise<Settings> | null = null;
 const listeners = new Set<(s: Settings) => void>();
 
 export function loadSettings(force = false): Promise<Settings> {
-  if (cache && !force) return Promise.resolve(cache);
+  // réglages gardés 10 min sur le téléphone : pas d'appel à la base à chaque page
+  if (cache && !force && isFresh('settings', TTL.settings)) return Promise.resolve(cache);
+  if (!force && cache && !navigator.onLine) return Promise.resolve(cache);
   if (pending && !force) return pending;
   const p: Promise<Settings> = (async () => {
     const { data } = await supabase.from('settings').select('*').eq('id', 1).maybeSingle();
-    const next: Settings = { ...FALLBACK, ...(data ?? {}), whatsapp: (data?.whatsapp as string | null) || FALLBACK.whatsapp };
+    if (!data) return cache ?? FALLBACK;
+    const next: Settings = { ...FALLBACK, ...data, whatsapp: (data.whatsapp as string | null) || FALLBACK.whatsapp };
     cache = next;
+    writeLocal('settings', next);
     listeners.forEach((l) => l(next));
     return next;
-  })();
+  })().finally(() => { pending = null; });
   pending = p;
   return p;
 }

@@ -7,7 +7,7 @@ import { Countdown, FlashBadge, Icon } from '../../components/ui';
 import { PublicLayout } from './PublicLayout';
 import { arrivalText, offerOf } from '../../lib/price';
 import { productSearchScore } from '../../lib/categories';
-import { cacheProducts, readCachedProducts } from '../../lib/publicCatalogCache';
+import { isFresh, markFresh, readCachedProducts, readLocal, replaceCachedProducts, TTL, writeLocal } from '../../lib/publicCatalogCache';
 import { trackStoreEvent } from '../../lib/storeAnalytics';
 
 const leftOf = (p: Product) => p.stock - p.reserved;
@@ -28,24 +28,42 @@ export default function Home() {
     document.title = 'Yéex Ñàkk — Ventes flash à Dakar';
     trackStoreEvent('page_view');
     let active = true;
-    const load = async () => {
+    const notExpired = (list: Banner[]) => list.filter((b) => !b.ends_at || new Date(b.ends_at) > new Date());
+    // 1) affichage immédiat depuis le téléphone ; 2) la base n'est consultée que si les données ont vieilli
+    const load = async (force = false) => {
+      const cached = await readCachedProducts().catch(() => [] as Product[]);
+      if (!active) return;
+      if (cached.length) {
+        cached.sort((a, b) => b.created_at.localeCompare(a.created_at));
+        setProducts((cur) => cur ?? cached); setLoadError(false);
+        if (!force && isFresh('products', TTL.products)) return;
+      }
+      if (!navigator.onLine) { if (!cached.length) { setLoadError(true); setProducts([]); } return; }
       const { data, error } = await supabase.from('products').select('*').eq('active', true).order('created_at', { ascending: false });
       if (!active) return;
-      if (error && !data) {
-        const cached = await readCachedProducts().catch(() => []);
-        if (!active) return;
-        if (cached.length) { setProducts(cached); setLoadError(false); }
-        else { setLoadError(true); setProducts([]); }
-        return;
-      }
-      void cacheProducts((data ?? []) as Product[]).catch(() => {});
+      if (error && !data) { if (!cached.length) { setLoadError(true); setProducts([]); } return; }
+      void replaceCachedProducts((data ?? []) as Product[]).then(() => markFresh('products')).catch(() => {});
       setLoadError(false); setProducts((data ?? []) as Product[]);
     };
+    const loadBanners = () => {
+      const saved = readLocal<Banner[]>('banners');
+      if (saved) setBanners(notExpired(saved));
+      if ((saved && isFresh('banners', TTL.banners)) || !navigator.onLine) return;
+      supabase.from('banners').select('*').eq('active', true).order('sort_order').order('created_at', { ascending: false })
+        .then(({ data, error }) => {
+          if (error || !active) return;
+          writeLocal('banners', data ?? []);
+          setBanners(notExpired((data ?? []) as Banner[]));
+        });
+    };
     void load();
-    supabase.from('banners').select('*').eq('active', true).order('sort_order').order('created_at', { ascending: false })
-      .then(({ data }) => { if (active) setBanners(((data ?? []) as Banner[]).filter((b) => !b.ends_at || new Date(b.ends_at) > new Date())); });
-    window.addEventListener('online', load);
-    return () => { active = false; window.removeEventListener('online', load); };
+    loadBanners();
+    const onOnline = () => { void load(true); loadBanners(); };
+    // retour sur l'onglet après un moment : on rafraîchit seulement si c'est nécessaire
+    const onVisible = () => { if (document.visibilityState === 'visible') { void load(); loadBanners(); } };
+    window.addEventListener('online', onOnline);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { active = false; window.removeEventListener('online', onOnline); document.removeEventListener('visibilitychange', onVisible); };
   }, []);
 
   const now = Date.now();

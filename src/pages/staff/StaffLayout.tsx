@@ -12,6 +12,12 @@ export function StaffLayout({ need, children }: { need: Perm; children: ReactNod
   const { session, profile, loading, signOut } = useAuth();
   const loc = useLocation();
   const [push, setPush] = useState<PushState | null>(null);
+  // sur téléphone, l'onglet de la page ouverte reste visible dans le menu
+  useEffect(() => {
+    const a = document.querySelector<HTMLElement>('.nav a.active');
+    const nav = a?.closest<HTMLElement>('.nav');
+    if (a && nav) nav.scrollTo({ left: a.offsetLeft - (nav.clientWidth - a.clientWidth) / 2 });
+  }, [loc.pathname, profile]);
   const [pushErr, setPushErr] = useState<string | null>(null);
   const [pushEnabledFeedback, setPushEnabledFeedback] = useState(false);
   const [hideBanner, setHideBanner] = useState(() => { try { return localStorage.getItem('yn-hide-notif') === '1'; } catch { return false; } });
@@ -57,12 +63,13 @@ export function StaffLayout({ need, children }: { need: Perm; children: ReactNod
             <Icon name="logout" />
           </button>
         </div>
+        {/* le menu fait partie de la barre du haut : il reste visible quand on fait défiler la page */}
+        {links.length > 1 && (
+          <nav className="nav"><div className="wrap">
+            {links.map((l) => <NavLink key={l.path} to={l.path} end>{l.nav}</NavLink>)}
+          </div></nav>
+        )}
       </header>
-      {links.length > 1 && (
-        <nav className="nav"><div className="wrap">
-          {links.map((l) => <NavLink key={l.path} to={l.path} end>{l.nav}</NavLink>)}
-        </div></nav>
-      )}
       {push === 'off' && (
         <div className="banner banner-cta" role="status">
           <span><b>Active les alertes sur cet appareil</b> pour être prévenu des commandes, même application fermée.</span>

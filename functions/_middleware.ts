@@ -25,8 +25,13 @@ async function product(env: Env, slug: string): Promise<Product | null> {
   return rows[0] ?? null;
 }
 
+// Robots qui lisent les aperçus (Facebook, WhatsApp, TikTok…). Les vrais visiteurs ne déclenchent
+// aucune requête à la base ici : la page leur est servie telle quelle (puis par le téléphone, hors ligne).
+const PREVIEW_BOTS = /facebookexternalhit|facebot|whatsapp|twitterbot|telegrambot|slackbot|linkedinbot|discordbot|pinterest|snapchat|tiktok|bytespider|instagram|skypeuripreview|googlebot|bingbot|applebot|embedly|vkshare|redditbot|viber|signal|line\//i;
+
 export const onRequest = async ({ request, next, env }: Ctx) => {
   const res = await next();
+  if (!PREVIEW_BOTS.test(request.headers.get('user-agent') || '')) return res;
   if (!(res.headers.get('content-type') || '').includes('text/html')) return res;
 
   const url = new URL(request.url);
@@ -66,6 +71,7 @@ export const onRequest = async ({ request, next, env }: Ctx) => {
     + `<meta name="twitter:description" content="${esc(description)}"><meta name="twitter:image" content="${esc(image)}">`;
 
   return new HTMLRewriter()
+    .on('meta[property^="og:"], meta[name^="twitter:"]', { element(e) { e.remove(); } })
     .on('title', { element(e) { e.setInnerContent(title); } })
     .on('meta[name="description"]', { element(e) { e.setAttribute('content', description); } })
     .on('head', { element(e) { e.append(tags, { html: true }); } })
