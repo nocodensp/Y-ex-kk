@@ -17,6 +17,7 @@ import Products from './pages/admin/Products';
 import Team from './pages/admin/Team';
 import Zones from './pages/admin/Zones';
 import DriverPayouts from './pages/admin/DriverPayouts';
+import Seo from './pages/admin/Seo';
 import { useStaffNoindex } from './lib/seo';
 
 function SeoGuard() { useStaffNoindex(); return null; }
@@ -55,6 +56,7 @@ export default function App() {
             <Route path="/admin/paiements" element={<StaffLayout need="commandes"><DriverPayouts /></StaffLayout>} />
             <Route path="/admin/produits" element={<StaffLayout need="produits"><Products /></StaffLayout>} />
             <Route path="/admin/equipe" element={<StaffLayout need="equipe"><Team /></StaffLayout>} />
+            <Route path="/admin/seo" element={<StaffLayout need="seo"><Seo /></StaffLayout>} />
             <Route path="/admin/zones" element={<StaffLayout need="zones"><Zones /></StaffLayout>} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

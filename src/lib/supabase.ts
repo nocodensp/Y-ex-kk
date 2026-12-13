@@ -23,6 +23,8 @@ export type OrderStatus = 'precommande' | 'nouvelle' | 'a_rappeler' | 'confirmee
 export interface Zone { id: string; name: string; delivery_fee: number; sort_order: number; active: boolean }
 
 export interface Product {
+  /** mot-clé principal choisi pour le référencement */
+  seo_keyword?: string;
   id: string; slug: string; name: string; description: string;
   usage_notes: string; category: string; video_url: string | null;
   price: number; old_price: number | null; stock: number; reserved: number;
@@ -67,6 +69,8 @@ export interface Profile {
 
 /** Messages d'erreur lisibles pour les codes levés par les fonctions SQL. */
 const ERRORS: Record<string, string> = {
+  SEO_PATIENCE: 'Une mise à jour vient d’être lancée : patiente une minute avant d’en relancer une.',
+  SEO_CLE_INVALIDE: 'Cette clé n’est pas reconnue. Pour Google, colle tout le contenu du fichier .json ; pour Open PageRank, colle la clé API seule.',
   TELEPHONE_INVALIDE: 'Ce numéro ne semble pas valide. Écris un numéro sénégalais : 77 123 45 67.',
   NOM_MANQUANT: 'Écris ton prénom et ton nom.',
   QUANTITE_INVALIDE: 'Choisis une quantité entre 1 et 20.',

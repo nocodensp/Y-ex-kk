@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { supabase, errorMessage, type Product } from '../../lib/supabase';
 import { fcfa, publicOrigin, slugify } from '../../lib/format';
-import { snippet } from '../../lib/seo';
+import { scoreOf, scoreProduct } from '../../lib/seoScore';
+import { SeoBadge, SeoScorePanel } from '../../components/SeoScore';
 import { PRODUCT_CATEGORIES } from '../../lib/categories';
 import { toEmbed } from '../../lib/video';
 import { Empty, Icon, Modal, Spinner } from '../../components/ui';
@@ -84,16 +85,18 @@ export default function Products() {
       ) : (
         <div className="tablewrap">
           <table className="t rt">
-            <thead><tr><th>Produit</th><th>Prix</th><th>Stock</th><th>Réservé</th><th>Disponible</th><th>État</th><th></th></tr></thead>
+            <thead><tr><th>Produit</th><th>SEO</th><th>Prix</th><th>Stock</th><th>Réservé</th><th>Disponible</th><th>État</th><th></th></tr></thead>
             <tbody>
               {list.map((p) => {
                 const avail = p.stock - p.reserved;
+                const seo = scoreOf(p, list.filter((o) => o.id !== p.id).map((o) => o.description));
                 return (
                   <tr key={p.id}>
                     <td className="head"><div className="row" style={{ flexWrap: 'nowrap' }}>
                       {p.photos[0] ? <img className="prod-thumb" src={p.photos[0]} alt="" /> : <span className="prod-thumb" />}
                       <span><b style={{ fontWeight: 600 }}>{p.name}</b>{p.featured && <span className="pill-vedette">★ Vedette</span>}<div className="muted small">/p/{p.slug}</div></span>
                     </div></td>
+                    <td data-label="SEO"><button type="button" className="seo-badge-btn" onClick={() => setEdit(p)} aria-label={`Score SEO ${seo.total} sur 100 : voir les conseils`}><SeoBadge score={seo.total} level={seo.level} /></button></td>
                     <td data-label="Prix" className="tab" style={{ whiteSpace: 'nowrap' }}>{fcfa(p.price)}</td>
                     <td data-label="Stock" className="tab">{p.stock}</td>
                     <td data-label="Réservé" className="tab">{p.reserved}</td>
@@ -114,7 +117,7 @@ export default function Products() {
         </div>
       )}
       </>}
-      {edit && <Editor product={edit === 'new' ? null : edit} categories={[...new Set((list ?? []).map((p) => p.category))].sort()}
+      {edit && <Editor product={edit === 'new' ? null : edit} others={(list ?? []).filter((o) => edit === 'new' || o.id !== edit.id).map((o) => o.description)} categories={[...new Set((list ?? []).map((p) => p.category))].sort()}
         onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load(); }} />}
       {share && <Share title={`« ${share.name} »`} path={`/p/${share.slug}`} onClose={() => setShare(null)} />}
       {shopShare && <Share title="la boutique" path="/" onClose={() => setShopShare(false)} />}
@@ -154,7 +157,7 @@ const toLocalInput = (iso: string | null) => {
 
 const DEFAULT_CATEGORIES = PRODUCT_CATEGORIES;
 
-function Editor({ product, categories, onClose, onSaved }: { product: Product | null; categories: string[]; onClose: () => void; onSaved: () => void }) {
+function Editor({ product, others, categories, onClose, onSaved }: { product: Product | null; others: string[]; categories: string[]; onClose: () => void; onSaved: () => void }) {
   const [name, setName] = useState(product?.name ?? '');
   const [category, setCategory] = useState(product?.category ?? '');
   const [video, setVideo] = useState(product?.video_url ?? '');
@@ -176,6 +179,7 @@ function Editor({ product, categories, onClose, onSaved }: { product: Product | 
   const [stock, setStock] = useState(product?.stock?.toString() ?? '');
   const [alertAt, setAlertAt] = useState(product?.low_stock_alert?.toString() ?? '3');
   const [desc, setDesc] = useState(product?.description ?? '');
+  const [keyword, setKeyword] = useState(product?.seo_keyword ?? '');
   const [flash, setFlash] = useState(toLocalInput(product?.flash_ends_at ?? null));
   const [active, setActive] = useState(product?.active ?? true);
   const [featured, setFeatured] = useState(product?.featured ?? false);
@@ -232,6 +236,7 @@ function Editor({ product, categories, onClose, onSaved }: { product: Product | 
       preorder_limit: availability === 'bientot' && preorderLimit ? Number(preorderLimit) : null,
       offer_buy: buyGetOn ? Number(offerBuy) : null, offer_get: buyGetOn ? Number(offerGet) : null,
       free_delivery: freeDelivery, gift_text: giftOn ? gift.trim() : '',
+      seo_keyword: keyword.trim().slice(0, 80),
     };
     if (buyGetOn && (!(row.offer_buy! >= 1 && row.offer_buy! <= 20) || !(row.offer_get! >= 1 && row.offer_get! <= 20))) { setErr('Offre « achetez X, recevez Y » : indique des nombres entre 1 et 20.'); return; }
     if (giftOn && !row.gift_text) { setErr('Décris le cadeau offert, ou décoche l’option.'); return; }
@@ -341,7 +346,6 @@ function Editor({ product, categories, onClose, onSaved }: { product: Product | 
         <label className="field"><span>Description</span>
           <textarea className="textarea" value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Marque, modèle, caractéristiques utiles, garantie…" />
         </label>
-        <SeoPreview name={name} slug={slug} price={Number(price || 0)} desc={desc} photos={photos.length} category={category} />
         <label className="field"><span>Comment l'utiliser (facultatif)</span>
           <textarea className="textarea" value={usage} onChange={(e) => setUsage(e.target.value)} placeholder={'1. Brancher le ventilateur\n2. Choisir la vitesse…'} />
         </label>
@@ -375,6 +379,12 @@ function Editor({ product, categories, onClose, onSaved }: { product: Product | 
           <small>{photos.length}/4 photo(s). Il faut au moins une photo pour publier. La première est la photo principale.</small>
           {photoNotice && <small className="muted" role="status">{photoNotice}</small>}
         </div>
+        <label className="field"><span>Mot-clé principal (référencement)</span>
+          <input className="input" value={keyword} maxLength={80} onChange={(e) => setKeyword(e.target.value)} placeholder="mixeur Moulinex" />
+          <small>Les 2 à 4 mots qu'un client taperait sur Google pour trouver ce produit. Mets-les dans le nom et au début de la description.</small>
+        </label>
+        <SeoScorePanel result={scoreProduct({ name, slug: slug || slugify(name), description: desc, usage_notes: usage, category, price: Number(price || 0), old_price: oldPrice ? Number(oldPrice) : null, photos: photos.length, video_url: video, keyword, others })}
+          slug={slug || slugify(name)} name={name} price={Number(price || 0)} description={desc} />
         <label className="row small" style={{ gap: 8 }}><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} /> Visible en ligne</label>
         <label className="right" style={{ cursor: 'pointer' }}>
           <input type="checkbox" checked={featured} onChange={(e) => setFeatured(e.target.checked)} />
@@ -394,27 +404,5 @@ function Editor({ product, categories, onClose, onSaved }: { product: Product | 
         </div>
       </form>
     </Modal>
-  );
-}
-
-/** Aperçu du résultat Google et petits conseils pour bien référencer le produit. */
-function SeoPreview({ name, slug, price, desc, photos, category }: { name: string; slug: string; price: number; desc: string; photos: number; category: string }) {
-  const words = desc.trim() ? desc.trim().split(/\s+/).length : 0;
-  const title = `${name || 'Nom du produit'} à ${fcfa(price)} — Dakar | Yéex Ñàkk`;
-  const text = snippet(`${name} à ${fcfa(price)}. ${desc} Livraison en 24 h à Dakar, paiement à la livraison.`);
-  const tips = [
-    { ok: name.trim().length >= 15, t: 'Nom précis : marque + modèle + caractéristique (ex. « Mixeur Moulinex 1,5 L 600 W »)' },
-    { ok: words >= 60, t: `Description d'au moins 60 mots (${words} pour l'instant)` },
-    { ok: photos >= 3, t: `Au moins 3 photos nettes (${photos})` },
-    { ok: !!category.trim() && category.trim() !== 'Divers', t: 'Une catégorie précise' },
-  ];
-  return (
-    <div className="seo-preview" aria-label="Aperçu sur Google">
-      <small className="muted">Aperçu sur Google</small>
-      <div className="seo-url">yeexnakk.com › p › {slug || 'lien-du-produit'}</div>
-      <div className="seo-title">{title}</div>
-      <div className="seo-desc">{text}</div>
-      <ul className="seo-tips">{tips.map((x) => <li key={x.t} className={x.ok ? 'ok' : ''}>{x.ok ? '✓' : '○'} {x.t}</li>)}</ul>
-    </div>
   );
 }
