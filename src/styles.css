@@ -687,6 +687,8 @@ html.has-pwa-prompt .cash { bottom: calc(80px + env(safe-area-inset-bottom)); }
 .foot-social { display: flex; gap: 8px; flex-wrap: wrap; }
 .foot-social a { color: #fff; border: 1px solid rgba(255,255,255,.3); border-radius: 99px; padding: 6px 12px; text-decoration: none; font-weight: 600; }
 .foot-bottom { border-top: 1px solid rgba(255,255,255,.12); padding-block: 14px calc(14px + env(safe-area-inset-bottom)); font-size: 12.5px; color: #A99BC4; text-align: center; }
+.foot-admin { color: inherit; opacity: .7; text-decoration: none; padding: 6px 2px; }
+.foot-admin:hover, .foot-admin:focus-visible { opacity: 1; text-decoration: underline; }
 
 /* administration des annonces */
 .banner-admin-list { display: grid; gap: 10px; }

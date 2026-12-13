@@ -56,7 +56,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
             )}
           </div>
         </div>
-        <div className="wrap foot-bottom">© {new Date().getFullYear()} {s.shop_name} · Ventes flash à Dakar</div>
+        <div className="wrap foot-bottom">© {new Date().getFullYear()} {s.shop_name} · Ventes flash à Dakar · <Link className="foot-admin" to="/connexion">Admin</Link></div>
       </footer>
     </div>
   );
