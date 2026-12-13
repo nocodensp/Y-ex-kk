@@ -39,6 +39,7 @@ export interface Order {
   driver_fee_paid_at: string | null; driver_fee_paid_by: string | null;
   cash_remitted_amount: number | null; cash_remitted_at: string | null; cash_remitted_by: string | null; cash_remittance_note: string | null;
   call_claimed_by: string | null; call_claimed_at: string | null;
+  cash_declared_at: string | null; cash_declared_method: string | null; cash_declared_note: string | null;
 }
 
 export interface Profile {
@@ -72,6 +73,7 @@ const ERRORS: Record<string, string> = {
   APPEL_DEJA_PRIS: 'Cette commande est déjà prise en charge par un autre membre. Actualise la liste.',
   APPEL_NON_RESERVE: 'Prends en charge cet appel avant de le traiter.',
   ECART_CAISSE_JUSTIFICATION: 'Indique une explication pour la différence de caisse.',
+  RIEN_A_DECLARER: "Il n'y a plus d'argent à déclarer : tout est déjà signalé ou confirmé.",
   CAISSE_DEJA_VERSEE: 'Cette remise a déjà été enregistrée. Actualise la page.',
   MONTANT_CAISSE_INVALIDE: 'Le montant remis est invalide.',
   DEJA_VALIDE: 'Ce membre a déjà été validé.',

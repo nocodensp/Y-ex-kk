@@ -115,7 +115,7 @@ function OrderDetail({ o, team, onClose, onChange }: { o: Order; team: Profile[]
         {o.cash_remittance_note && <div><span>Note de caisse</span><b>{o.cash_remittance_note}</b></div>}
         {o.cancel_reason && <div><span>Motif d'annulation</span><b>{o.cancel_reason}</b></div>}
       </div>
-      {o.message && <div className="msg" style={{ fontSize: 14, padding: '10px 12px', borderLeft: '3px solid var(--orange)', background: '#FFF8F1' }}>« {o.message} »</div>}
+      {o.message && <div className="msg" style={{ fontSize: 14, padding: '10px 12px', borderLeft: '3px solid var(--orange)', background: 'var(--surface-2)' }}>« {o.message} »</div>}
       {(o.status === 'confirmee' || o.status === 'en_route') && (
         <div className="field">
           <span>Livreur</span>

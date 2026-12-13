@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Icon } from '../../components/ui';
 import { waLink } from '../../lib/format';
 import { useSettings } from '../../lib/settings';
+import { ThemeSwitch } from '../../lib/theme';
 
 export function PublicLayout({ children }: { children: ReactNode }) {
   const s = useSettings();
@@ -19,6 +20,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
         <div className="wrap">
           <p>{s.shop_name} · Ventes flash · Paiement à la livraison · {s.delivery_promise}</p>
           <p style={{ marginTop: 6 }}>Qui tarde, perd.</p>
+          <ThemeSwitch />
         </div>
       </footer>
     </div>

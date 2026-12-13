@@ -122,7 +122,7 @@ export default function Home() {
                     <span className="pr tab">{fcfa(of.price)}</span>
                     {of.old ? <span className="old">{fcfa(of.old)}</span> : null}
                     {of.badges.length > 0 && <span className="offer-tags">{of.badges.map((b) => <span key={b} className="offer-tag">{b}</span>)}</span>}
-                    {of.preorder ? <span className="st" style={{ color: '#0B5394' }}>{arrivalText(p)} · Réserve la tienne</span> : (
+                    {of.preorder ? <span className="st" style={{ color: 'var(--info, #0B5394)' }}>{arrivalText(p)} · Réserve la tienne</span> : (
                     <span className="st" style={{ color: left <= 0 ? 'var(--ko)' : left <= 10 ? 'var(--braise)' : 'var(--ok)' }}>
                       {left <= 0 ? 'Épuisé' : left <= 10 ? `Plus que ${left}` : 'En stock'}
                     </span>)}
@@ -132,7 +132,7 @@ export default function Home() {
             })}
           </div>
         )}
-        <div className="trust" style={{ marginTop: 28, padding: 16, background: '#fff', borderRadius: 'var(--r-lg)' }}>
+        <div className="trust" style={{ marginTop: 28, padding: 16, background: 'var(--surface)', borderRadius: 'var(--r-lg)' }}>
           <div><Icon name="wallet" /><span><b>Rien à payer en ligne.</b> Tu paies à la livraison : espèces, Wave ou Orange Money.</span></div>
           <div><Icon name="phone" /><span>On t'appelle pour confirmer chaque commande.</span></div>
           <div><Icon name="truck" /><span>Livraison en 24 h à Dakar.</span></div>

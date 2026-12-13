@@ -13,16 +13,22 @@ export default function Deliveries() {
   const today = startOfToday();
   const { orders, loading, error, reload } = useOrders({
     build: (q) => q.eq('driver_id', me)
-      .or(`status.in.(confirmee,en_route),and(status.eq.livree,delivered_at.gte.${today})`)
+      .or(`status.in.(confirmee,en_route),and(status.eq.livree,delivered_at.gte.${today}),and(status.eq.livree,cash_remitted_at.is.null)`)
       .order('zone_label').order('confirmed_at'),
     alertWhen: (o, prev) => (!prev && o.status === 'confirmee' ? `Nouvelle livraison : ${o.customer_name} — ${o.zone_label}` : null),
     deps: [me, today],
   });
 
   const todo = orders.filter((o) => o.status === 'confirmee' || o.status === 'en_route');
-  const done = orders.filter((o) => o.status === 'livree');
+  const done = orders.filter((o) => o.status === 'livree' && o.delivered_at && o.delivered_at >= today);
   const cash = done.reduce((s, o) => s + o.total, 0);
-  const cashToRemit = done.filter((o) => !o.cash_remitted_at).reduce((s, o) => s + o.total, 0);
+  // tout l'argent pas encore confirmé par la boutique, quel que soit le jour de la livraison
+  const unremitted = orders.filter((o) => o.status === 'livree' && !o.cash_remitted_at);
+  const cashToRemit = unremitted.reduce((s, o) => s + o.total, 0);
+  const toDeclare = unremitted.filter((o) => !o.cash_declared_at);
+  const declared = unremitted.filter((o) => o.cash_declared_at);
+  const declaredTotal = declared.reduce((s, o) => s + o.total, 0);
+  const [declaring, setDeclaring] = useState(false);
   const deliveryFees = done.reduce((s, o) => s + o.delivery_fee, 0);
   const payoutDue = done.filter((o) => !o.driver_fee_paid_at).reduce((s, o) => s + o.delivery_fee, 0);
   const payoutPaid = deliveryFees - payoutDue;
@@ -40,7 +46,7 @@ export default function Deliveries() {
         <div className="kpi"><span className="l">À livrer</span><span className="v" style={{ color: todo.length ? 'var(--braise)' : undefined }}>{todo.length}</span></div>
         <div className="kpi"><span className="l">Livrées aujourd'hui</span><span className="v" style={{ color: 'var(--ok)' }}>{done.length}</span></div>
         <div className="kpi"><span className="l">Encaissé aujourd'hui</span><span className="v" style={{ fontSize: 22 }}>{fcfa(cash)}</span></div>
-        <div className="kpi"><span className="l">À remettre à la boutique</span><span className="v" style={{ fontSize: 22, color: cashToRemit ? 'var(--braise)' : 'var(--ok)' }}>{fcfa(cashToRemit)}</span><span className="s">remise confirmée par l'administration</span></div>
+        <div className="kpi"><span className="l">À remettre à la boutique</span><span className="v" style={{ fontSize: 22, color: cashToRemit ? 'var(--braise)' : 'var(--ok)' }}>{fcfa(cashToRemit)}</span><span className="s">{declared.length ? `${fcfa(declaredTotal)} envoyés, en attente de confirmation` : "tant que la boutique n'a pas confirmé"}</span></div>
         <div className="kpi"><span className="l">Frais gagnés aujourd'hui</span><span className="v" style={{ fontSize: 22 }}>{fcfa(deliveryFees)}</span><span className="s">{fcfa(payoutDue)} à recevoir · {fcfa(payoutPaid)} déjà versés</span></div>
       </div>
       {error && <div className="alert alert-ko">{error}</div>}
@@ -59,17 +65,50 @@ export default function Deliveries() {
             {done.map((o) => (
               <div key={o.id} className="row small" style={{ justifyContent: 'space-between' }}>
                 <span>{o.customer_name} · {itemsLabel(o)} · {o.zone_label}</span>
-                <span className="tab"><b>{fcfa(o.total)}</b> encaissés · {o.cash_remitted_at ? 'remis à la boutique' : 'à remettre'} · <b>{fcfa(o.delivery_fee)}</b> frais · {o.driver_fee_paid_at ? 'réglés' : 'à recevoir'} · {PAYMENT_LABEL[o.payment_method ?? ''] ?? ''}</span>
+                <span className="tab"><b>{fcfa(o.total)}</b> encaissés · {o.cash_remitted_at ? 'reçu par la boutique' : o.cash_declared_at ? 'envoyé, à confirmer par la boutique' : 'à remettre'} · <b>{fcfa(o.delivery_fee)}</b> frais · {o.driver_fee_paid_at ? 'réglés' : 'à recevoir'} · {PAYMENT_LABEL[o.payment_method ?? ''] ?? ''}</span>
               </div>
             ))}
           </div>
         </details>
       )}
       <div className="cash" style={{ marginInline: 'calc(-1 * max(16px, env(safe-area-inset-left)))', borderRadius: 0 }}>
-        <span><Icon name="wallet" /> Reste à remettre à la boutique aujourd'hui</span>
+        <span><Icon name="wallet" /> Reste à remettre à la boutique</span>
         <b className="tab">{fcfa(cashToRemit)}</b>
+        {toDeclare.length > 0 && <button className="btn btn-buy btn-sm" onClick={() => setDeclaring(true)}>J'ai envoyé l'argent</button>}
       </div>
+      {declaring && <DeclareCash orders={toDeclare} onClose={() => setDeclaring(false)} onDone={() => { setDeclaring(false); reload(); }} />}
     </>
+  );
+}
+
+const SEND_METHODS: Record<string, string> = { especes: 'En main propre', wave: 'Wave', orange_money: 'Orange Money', autre: 'Autre' };
+
+function DeclareCash({ orders, onClose, onDone }: { orders: Order[]; onClose: () => void; onDone: () => void }) {
+  const [method, setMethod] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const total = orders.reduce((s, o) => s + o.total, 0);
+  async function send() {
+    setBusy(true); setErr(null);
+    const { error } = await supabase.rpc('declare_cash_sent', { p_orders: orders.map((o) => o.id), p_method: method, p_note: note || null });
+    setBusy(false);
+    if (error) { setErr(errorMessage(error)); return; }
+    onDone();
+  }
+  return (
+    <Modal label="Argent envoyé à la boutique" onClose={onClose}>
+      <h2>Tu as envoyé l'argent ?</h2>
+      <p><b className="tab">{fcfa(total)}</b> pour {orders.length} livraison{orders.length > 1 ? 's' : ''} : {orders.map((o) => o.ref).join(', ')}.</p>
+      <p className="small muted">La boutique reçoit une alerte. Elle vérifie qu'elle a bien reçu l'argent, puis confirme : tu seras prévenu.</p>
+      <div className="filters">
+        {Object.entries(SEND_METHODS).map(([k, v]) => <button key={k} type="button" className={`chip ${method === k ? 'on' : ''}`} onClick={() => setMethod(k)}>{v}</button>)}
+      </div>
+      <label className="field"><span>Précision (facultatif)</span><input className="input" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder="Ex. : remis à Awa au bureau, numéro de transaction…" /></label>
+      {err && <div className="alert alert-ko">{err}</div>}
+      <button className="btn btn-ok btn-block" onClick={send} disabled={busy || !method}>{busy ? 'Envoi…' : "Oui, j'ai envoyé l'argent"}</button>
+      <button className="btn btn-ghost btn-block" onClick={onClose}>Retour</button>
+    </Modal>
   );
 }
 

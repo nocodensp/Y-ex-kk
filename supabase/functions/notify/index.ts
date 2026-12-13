@@ -85,7 +85,30 @@ Deno.serve(async (req) => {
     if (!expected || req.headers.get('x-notify-secret') !== expected) {
       return json({ error: 'unauthorized' }, 401);
     }
-    const { order_id, member_id } = await req.json();
+    const body = await req.json();
+    const { order_id, member_id } = body;
+    const METHOD: Record<string, string> = { especes: 'en main propre', wave: 'par Wave', orange_money: 'par Orange Money', autre: '' };
+    if (body.event === 'cash_declared' && body.driver_id) {
+      // le livreur dit avoir envoyé l'argent : la boutique doit vérifier puis confirmer
+      const { data: d } = await sb.from('profiles').select('full_name').eq('id', body.driver_id).maybeSingle();
+      const ids = await recipients((p) => hasPerm(p, 'commandes'));
+      const sent = await send(ids, {
+        title: 'Argent envoyé par un livreur : à confirmer',
+        body: `${d?.full_name ?? 'Un livreur'} dit avoir remis ${fcfa(Number(body.total) || 0)} ${METHOD[body.method] ?? ''} (${body.count} livraison${body.count > 1 ? 's' : ''})`,
+        url: '/admin/paiements', tag: `cash-${body.driver_id}`,
+      });
+      return json({ ok: true, sent });
+    }
+    if (body.event === 'cash_received' && order_id) {
+      const { data: o } = await sb.from('orders').select('id, ref, driver_id, total, cash_remitted_amount').eq('id', order_id).maybeSingle();
+      if (!o?.driver_id) return json({ ok: true, skipped: 'introuvable' });
+      const sent = await send([o.driver_id], {
+        title: 'Argent bien reçu par la boutique',
+        body: `${o.ref} — ${fcfa(o.cash_remitted_amount ?? o.total)} confirmés${o.cash_remitted_amount !== null && o.cash_remitted_amount !== o.total ? ` (attendu ${fcfa(o.total)})` : ''}`,
+        url: '/livraison', tag: `recu-${o.id}`,
+      });
+      return json({ ok: true, sent });
+    }
     if (member_id) {
       // quelqu'un vient de créer son compte avec un lien d'invitation : il attend une validation
       const { data: m } = await sb.from('profiles').select('id, full_name, invited_as, approved_at, active').eq('id', member_id).maybeSingle();
@@ -119,11 +142,11 @@ Deno.serve(async (req) => {
       ids = await recipients((p) => hasPerm(p, 'appels'));
       payload = { title: 'Produit arrivé : réservation à appeler', body: `${o.customer_name} — ${what} — ${fcfa(o.total)}`, url: '/appels', tag: `c-${o.id}` };
     } else if (o.status === 'nouvelle') {
-      ids = await recipients((p) => hasPerm(p, 'appels'));
+      ids = await recipients((p) => hasPerm(p, 'appels') || hasPerm(p, 'commandes'));
       payload = { title: 'Nouvelle commande à appeler', body: `${o.customer_name} — ${what} — ${fcfa(o.total)}`, url: '/appels', tag: `c-${o.id}` };
     } else if (o.status === 'confirmee' && o.driver_id) {
       ids = [o.driver_id];
-      payload = { title: 'Nouvelle livraison', body: `${o.customer_name} · ${o.zone_label} — encaisser ${fcfa(o.total)}`, url: '/livraison', tag: `l-${o.id}` };
+      payload = { title: 'Nouvelle livraison', body: `${o.customer_name} · ${o.zone_label} — ${what} — encaisser ${fcfa(o.total)}`, url: '/livraison', tag: `l-${o.id}` };
     } else if (o.status === 'confirmee' && !o.driver_id) {
       ids = await recipients((p) => hasPerm(p, 'commandes'));
       payload = { title: 'Commande confirmée sans livreur', body: `${o.ref} · ${o.zone_label} — attribue un livreur`, url: '/admin/commandes', tag: `a-${o.id}` };
@@ -131,8 +154,9 @@ Deno.serve(async (req) => {
       ids = await recipients((p) => hasPerm(p, 'appels'));
       payload = { title: 'Échec de livraison à rappeler', body: `${o.customer_name} — ${o.failure_reason ?? ''}`, url: '/appels', tag: `e-${o.id}` };
     } else if (o.status === 'livree') {
-      ids = await recipients((p) => hasPerm(p, 'tableau_de_bord'));
-      payload = { title: 'Livrée et payée', body: `${o.ref} · ${o.customer_name} — ${fcfa(o.total)}`, url: '/admin', tag: `p-${o.id}` };
+      // l'administration (droit Commandes ou blocs argent/activité) + le téléconseiller qui a confirmé
+      ids = await recipients((p) => hasPerm(p, 'commandes') || hasPerm(p, 'tb_argent') || hasPerm(p, 'tb_activite') || p.id === o.agent_id);
+      payload = { title: 'Livrée et payée', body: `${o.ref} · ${o.customer_name} — ${fcfa(o.total)} encaissés, argent à récupérer`, url: '/admin', tag: `p-${o.id}` };
     }
     const sent = await send(ids, payload);
     return json({ ok: true, sent });

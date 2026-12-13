@@ -4,7 +4,7 @@ import { useOrders } from '../../lib/useOrders';
 import { fcfa, PAYMENT_LABEL, startOfToday } from '../../lib/format';
 import { Modal, Spinner } from '../../components/ui';
 
-type Range = 'today' | 'week' | 'all';
+type Range = 'due' | 'today' | 'week' | 'all';
 type Driver = Pick<Profile, 'id' | 'full_name'>;
 
 const moneyDate = (value: string) => new Intl.DateTimeFormat('fr-FR', {
@@ -12,7 +12,7 @@ const moneyDate = (value: string) => new Intl.DateTimeFormat('fr-FR', {
 }).format(new Date(value));
 
 export default function DriverPayouts() {
-  const [range, setRange] = useState<Range>('today');
+  const [range, setRange] = useState<Range>('due');
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<Order | null>(null);
@@ -34,6 +34,7 @@ export default function DriverPayouts() {
   const { orders, loading, error: loadError, reload } = useOrders({
     build: (q) => {
       const delivered = q.eq('status', 'livree').not('driver_id', 'is', null).order('delivered_at', { ascending: false });
+      if (range === 'due') return delivered.or('cash_remitted_at.is.null,driver_fee_paid_at.is.null');
       if (range === 'today') return delivered.gte('delivered_at', today);
       if (range === 'week') return delivered.gte('delivered_at', week);
       return delivered;
@@ -99,7 +100,7 @@ export default function DriverPayouts() {
       <div className="page-head">
         <div><h1>Caisse et règlements</h1><p className="muted small">Suis séparément l'argent remis à la boutique et les frais à verser aux livreurs.</p></div>
         <label className="field payout-range"><span>Période</span><select className="select" value={range} onChange={(event) => setRange(event.target.value as Range)}>
-          <option value="today">Aujourd'hui</option><option value="week">7 derniers jours</option><option value="all">Tout l'historique</option>
+          <option value="due">Pas encore réglé</option><option value="today">Aujourd'hui</option><option value="week">7 derniers jours</option><option value="all">Tout l'historique</option>
         </select></label>
       </div>
       <div className="kpis">
@@ -135,6 +136,8 @@ export default function DriverPayouts() {
                         Confirmer la remise
                       </button>
                     )}
+                    {!order.cash_remitted_at && order.cash_declared_at && <span className="small" style={{ color: 'var(--braise)', fontWeight: 600 }}>Le livreur dit l'avoir envoyé{order.cash_declared_method ? ` (${({ especes: 'en main propre', wave: 'par Wave', orange_money: 'par Orange Money' } as Record<string, string>)[order.cash_declared_method] ?? 'autre moyen'})` : ''} · {moneyDate(order.cash_declared_at)}{order.cash_declared_note ? ` · « ${order.cash_declared_note} »` : ''} — vérifie puis confirme</span>}
+                    {!order.cash_remitted_at && !order.cash_declared_at && <span className="small muted">Pas encore envoyé par le livreur</span>}
                     {order.cash_remittance_note && <span className="small muted">Note : {order.cash_remittance_note}</span>}
                   </article>
                 ))}
