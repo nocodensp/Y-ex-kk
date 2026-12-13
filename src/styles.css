@@ -478,7 +478,10 @@ html.has-pwa-prompt .cash { bottom: calc(80px + env(safe-area-inset-bottom)); }
 .pdetails .btn { align-self: flex-start; }
 .pdetails .segmented { box-shadow: none; background: var(--lavande, #F1EAFB); }
 .gallery .main.is-video { background: #000; }
-.gallery-video { position: relative; height: 100%; max-width: 100%; margin-inline: auto; }
+/* le cadre prend la forme de la vidéo : 16:9 (YouTube…) ou vertical 9:16 (TikTok, Reels) */
+.gallery .main.is-video.wide, .pmedia .gallery .main.is-video.wide { aspect-ratio: 16 / 9; height: auto; }
+.gallery-video { position: absolute; inset: 0; }
+.is-video.tall .gallery-video { inset: 0 auto; left: 50%; transform: translateX(-50%); height: 100%; aspect-ratio: 9 / 16; max-width: 100%; }
 .gallery-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .thumbs .thumb-video { background: var(--violet); color: #fff; display: grid; place-items: center; align-content: center; gap: 2px; font: 700 11px var(--display); }
 @media (min-width: 880px) {

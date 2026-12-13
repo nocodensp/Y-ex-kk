@@ -225,9 +225,9 @@ export default function ProductPage() {
       <div className="wrap product" style={{ paddingTop: 10 }}>
         <div className="pmedia">
         <div className="gallery">
-          <div className={`main ${current?.kind === 'video' ? 'is-video' : ''}`}>
+          <div className={`main ${current?.kind === 'video' ? (video?.vertical ? 'is-video tall' : 'is-video wide') : ''}`}>
             {current?.kind === 'video' && video ? (
-              <div className="gallery-video" style={{ aspectRatio: video.vertical ? '9 / 16' : '16 / 9' }}>
+              <div className="gallery-video">
                 <iframe src={video.src} title={`Vidéo ${product.name}`} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen loading="lazy" />
               </div>
             ) : current?.kind === 'photo' ? <img src={current.src} alt={product.name} /> : <span className="muted">Photo bientôt disponible</span>}
