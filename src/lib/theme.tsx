@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 export type Theme = 'clair' | 'gris' | 'sombre';
-const THEMES: { key: Theme; label: string; help: string; color: string }[] = [
+export const THEMES: { key: Theme; label: string; help: string; color: string }[] = [
   { key: 'clair', label: 'Clair', help: 'Blanc et violet', color: '#4A0B73' },
   { key: 'gris', label: 'Gris', help: 'Plus doux pour les yeux', color: '#3A3F48' },
   { key: 'sombre', label: 'Sombre', help: 'Fond noir, idéal le soir', color: '#1C1A21' },

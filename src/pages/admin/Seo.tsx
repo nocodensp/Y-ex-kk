@@ -38,6 +38,18 @@ function sum(rows: Stat[]) {
   return { clicks, impressions, ctr: impressions ? clicks / impressions : 0, position };
 }
 
+/** Traduit le compte rendu technique d'une mise à jour en phrase lisible */
+function logText(l: LogRow) {
+  if (l.kind === 'demande') return 'Mise à jour demandée depuis l’onglet SEO';
+  let j: Record<string, number | string> | null = null;
+  try { j = JSON.parse(l.message); } catch { return l.message; }
+  if (!j) return l.message;
+  if (j.skipped) return String(j.skipped).includes('non connecté') ? 'Pas encore relié : rien à mettre à jour' : 'Déjà à jour cette semaine';
+  if (l.kind === 'google') return `${j.days ?? 0} jour(s) de chiffres, ${j.queries ?? 0} recherche(s), ${j.inspected ?? 0} page(s) vérifiée(s) chez Google`;
+  if (l.kind === 'autorite') return `${j.domains ?? 0} site(s) mesuré(s)`;
+  return l.message;
+}
+
 const VERDICT: Record<string, { l: string; c: string }> = {
   PASS: { l: 'Sur Google', c: 'st-livree' }, PARTIAL: { l: 'Sur Google (avec alertes)', c: 'st-precommande' },
   NEUTRAL: { l: 'Pas encore sur Google', c: 'st-echec' }, FAIL: { l: 'Erreur', c: 'st-annulee' },
@@ -112,7 +124,8 @@ export default function Seo() {
     return m;
   }, [authority]);
   const myAuth = lastAuth.get('yeexnakk.com')?.at(-1);
-  const lastSync = logs.find((l) => l.kind === 'google');
+  // une mise à jour « sautée » (Google pas encore relié) ne compte pas comme une vraie mise à jour
+  const lastSync = logs.find((l) => l.kind === 'google' && !l.message.includes('skipped'));
 
   if (!products) return <Spinner />;
 
@@ -496,7 +509,7 @@ function Connections({ status, logs, onChange }: { status: Status | null; logs: 
       <div className="card">
         <h3 style={{ marginTop: 0 }}>Historique des mises à jour</h3>
         {!logs.length ? <p className="small muted" style={{ margin: 0 }}>Aucune mise à jour pour l’instant.</p>
-          : logs.map((l) => <div key={l.id} className="seo-check"><span className={`dot ${l.ok ? 'ok' : 'ko'}`}>{l.ok ? '✓' : '!'}</span><span><b>{new Date(l.at).toLocaleString('fr-FR')}</b> · {l.kind === 'google' ? 'Google' : l.kind === 'autorite' ? 'Autorité' : 'Demande'} — <span className="muted">{l.message}</span></span></div>)}
+          : logs.map((l) => <div key={l.id} className="seo-check"><span className={`dot ${l.ok ? 'ok' : 'ko'}`}>{l.ok ? '✓' : '!'}</span><span><b>{new Date(l.at).toLocaleString('fr-FR')}</b> · {l.kind === 'google' ? 'Google' : l.kind === 'autorite' ? 'Autorité' : 'Demande'} — <span className="muted">{logText(l)}</span></span></div>)}
       </div>
     </div>
   );
