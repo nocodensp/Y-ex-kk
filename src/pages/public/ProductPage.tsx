@@ -34,7 +34,7 @@ export default function ProductPage() {
   const [done, setDone] = useState<{ status: 'sent'; ref: string; total: number; preorder?: boolean } | { status: 'pending'; id: string; total: number } | { status: 'rejected'; message: string } | null>(null);
   const [online, setOnline] = useState(() => navigator.onLine);
   const [ended, setEnded] = useState(false);
-  const [showVideo, setShowVideo] = useState(false);
+  const [tab, setTab] = useState<'desc' | 'usage' | 'video'>('desc');
   const settings = useSettings();
 
   useEffect(() => {
@@ -202,6 +202,17 @@ export default function ProductPage() {
 
   const photos = product.photos.length ? product.photos : [];
   const video = toEmbed(product.video_url);
+  // La vidéo est un élément de la galerie, juste après la première photo
+  const media: ({ kind: 'photo'; src: string } | { kind: 'video' })[] = photos.map((src) => ({ kind: 'photo' as const, src }));
+  if (video) media.splice(Math.min(1, media.length), 0, { kind: 'video' });
+  const videoIndex = media.findIndex((m) => m.kind === 'video');
+  const current = media[Math.min(photo, Math.max(0, media.length - 1))];
+  const watchVideo = () => { setPhoto(videoIndex); document.querySelector('.gallery')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  const sections = [
+    ...(product.description ? [{ key: 'desc' as const, label: 'Description' }] : []),
+    ...(product.usage_notes ? [{ key: 'usage' as const, label: "Comment l'utiliser" }] : []),
+  ];
+  const activeTab = sections.find((s) => s.key === tab) ? tab : sections[0]?.key;
   const discount = offer?.discount ?? 0;
 
   return (
@@ -212,28 +223,49 @@ export default function ProductPage() {
         </Link>
       </div>
       <div className="wrap product" style={{ paddingTop: 10 }}>
+        <div className="pmedia">
         <div className="gallery">
-          <div className="main">
-            {photos.length ? <img src={photos[photo]} alt={product.name} /> : <span className="muted">Photo bientôt disponible</span>}
-            {pre ? <span className="badge-soon">Bientôt disponible</span> : offer?.flashLive && !ended && <FlashBadge />}
-            {video && (
-              <button className="video-btn" onClick={() => setShowVideo(true)}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg> Voir la vidéo
+          <div className={`main ${current?.kind === 'video' ? 'is-video' : ''}`}>
+            {current?.kind === 'video' && video ? (
+              <div className="gallery-video" style={{ aspectRatio: video.vertical ? '9 / 16' : '16 / 9' }}>
+                <iframe src={video.src} title={`Vidéo ${product.name}`} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen loading="lazy" />
+              </div>
+            ) : current?.kind === 'photo' ? <img src={current.src} alt={product.name} /> : <span className="muted">Photo bientôt disponible</span>}
+            {current?.kind !== 'video' && (pre ? <span className="badge-soon">Bientôt disponible</span> : offer?.flashLive && !ended && <FlashBadge />)}
+            {video && current?.kind !== 'video' && (
+              <button className="video-btn" onClick={watchVideo}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg> Voir le produit en vidéo
               </button>
             )}
           </div>
-          {photos.length > 1 && (
+          {media.length > 1 && (
             <div className="thumbs">
-              {photos.map((src, i) => (
-                <button key={src} className={i === photo ? 'on' : ''} onClick={() => setPhoto(i)} aria-label={`Photo ${i + 1}`}>
-                  <img src={src} alt="" />
+              {media.map((m, i) => (
+                <button key={m.kind === 'photo' ? m.src : 'video'} className={`${i === photo ? 'on' : ''} ${m.kind === 'video' ? 'thumb-video' : ''}`} onClick={() => setPhoto(i)} aria-label={m.kind === 'video' ? 'Vidéo du produit' : `Photo ${i + 1}`}>
+                  {m.kind === 'photo' ? <img src={m.src} alt="" /> : <><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg><span>Vidéo</span></>}
                 </button>
               ))}
             </div>
           )}
         </div>
+        {(sections.length > 0 || video) && (
+          <section className="panel pdetails" aria-label="Détails du produit">
+            {sections.length > 1 ? (
+              <div className="segmented" role="tablist">
+                {sections.map((s) => <button key={s.key} role="tab" aria-selected={activeTab === s.key} className={activeTab === s.key ? 'on' : ''} onClick={() => setTab(s.key)}>{s.label}</button>)}
+              </div>
+            ) : sections.length === 1 ? <h2 style={{ fontSize: 17 }}>{sections[0].label}</h2> : null}
+            {activeTab && <p className="desc">{activeTab === 'usage' ? product.usage_notes : product.description}</p>}
+            {video && (
+              <button className="btn btn-soft" onClick={watchVideo}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg> Voir la vidéo pour mieux découvrir le produit
+              </button>
+            )}
+          </section>
+        )}
+        </div>
 
-        <div className="stack" style={{ gap: 16 }}>
+        <div className="stack pbuy" style={{ gap: 16 }}>
           <div className="panel">
             <h1>{product.name}</h1>
             <div className="row" style={{ alignItems: 'baseline' }}>
@@ -325,34 +357,8 @@ export default function ProductPage() {
             </form>
           )}
 
-          {product.description && (
-            <div className="panel">
-              <h2 style={{ fontSize: 17 }}>Description</h2>
-              <p className="desc">{product.description}</p>
-            </div>
-          )}
-          {product.usage_notes && (
-            <div className="panel">
-              <h2 style={{ fontSize: 17 }}>Comment l'utiliser</h2>
-              <p className="desc">{product.usage_notes}</p>
-              {video && <button className="btn btn-soft" onClick={() => setShowVideo(true)}>Voir la démonstration en vidéo</button>}
-            </div>
-          )}
         </div>
       </div>
-
-      {showVideo && video && (
-        <Modal label="Vidéo du produit" onClose={() => setShowVideo(false)}>
-          <div className="row" style={{ justifyContent: 'space-between' }}>
-            <h2 style={{ fontSize: 18 }}>{product.name}</h2>
-            <button className="icon-btn" style={{ background: 'var(--lavande)', color: 'var(--violet)' }} onClick={() => setShowVideo(false)} aria-label="Fermer la vidéo"><Icon name="x" /></button>
-          </div>
-          <div className="video-frame" style={{ aspectRatio: video.vertical ? '9 / 16' : '16 / 9', maxHeight: '70vh', marginInline: 'auto', width: video.vertical ? 'min(100%, 40vh)' : '100%' }}>
-            <iframe src={video.src} title={`Vidéo ${product.name}`} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen loading="lazy" />
-          </div>
-          <button className="btn btn-buy btn-block" onClick={() => { setShowVideo(false); document.querySelector('form.panel')?.scrollIntoView({ behavior: 'smooth' }); }}>Je le commande</button>
-        </Modal>
-      )}
 
       {confirming && (
         <Modal label="Confirmer la commande" onClose={() => !sending && setConfirming(false)}>

@@ -449,8 +449,8 @@ html.has-pwa-prompt .cash { bottom: calc(80px + env(safe-area-inset-bottom)); }
 @media (min-width: 1680px) { .wrap { max-width: 1560px; } .shopgrid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 
 /* télévision et très grands écrans : on agrandit tout, proportionnellement */
-@media (min-width: 2200px) { html { zoom: 1.35; } }
-@media (min-width: 3000px) { html { zoom: 1.8; } }
+@media (min-width: 2200px) { html { zoom: 1.35; --z: 1.35; } }
+@media (min-width: 3000px) { html { zoom: 1.8; --z: 1.8; } }
 
 /* écrans tactiles : cibles d'au moins 44 px */
 @media (pointer: coarse) { .chip { min-height: 40px; } .btn-sm { min-height: 42px; } }
@@ -468,3 +468,24 @@ html.has-pwa-prompt .cash { bottom: calc(80px + env(safe-area-inset-bottom)); }
 .soon-box { background: #E6F4FF; color: #0B3A66; border-radius: 12px; padding: 12px 14px; display: grid; gap: 4px; }
 .soon-box b { font-family: var(--display); }
 .alert-info { background: #E6F4FF; color: #0B3A66; }
+
+/* Fiche produit : galerie + détails à gauche, toujours visibles sur grand écran */
+.pmedia { display: contents; }
+.gallery { order: 1; }
+.pbuy { order: 2; }
+.pdetails { order: 3; display: flex; flex-direction: column; gap: 12px; }
+.pdetails > * { flex: none; }
+.pdetails .btn { align-self: flex-start; }
+.pdetails .segmented { box-shadow: none; background: var(--lavande, #F1EAFB); }
+.gallery .main.is-video { background: #000; }
+.gallery-video { position: relative; height: 100%; max-width: 100%; margin-inline: auto; }
+.gallery-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.thumbs .thumb-video { background: var(--violet); color: #fff; display: grid; place-items: center; align-content: center; gap: 2px; font: 700 11px var(--display); }
+@media (min-width: 880px) {
+  .pmedia { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 16px;
+            max-height: calc(100dvh / var(--z, 1) - 180px); min-height: 0; }
+  .pmedia .gallery { flex: none; }
+  .pmedia .gallery .main { aspect-ratio: auto; height: clamp(220px, calc(44dvh / var(--z, 1)), 580px); }
+  .pmedia .pdetails { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #C9B6E3 transparent; }
+  .pmedia:not(:has(.pdetails)) .gallery .main { height: clamp(240px, calc(70dvh / var(--z, 1)), 760px); }
+}
