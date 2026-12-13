@@ -66,3 +66,7 @@ export const telLink = (p: string) => `tel:+221${p}`;
 /** « Ventilateur × 2 + 2 offerts » */
 export const itemsLabel = (o: Pick<Order, 'product_name' | 'quantity' | 'free_items'>) =>
   `${o.product_name} × ${o.quantity}${o.free_items > 0 ? ` + ${o.free_items} offert${o.free_items > 1 ? 's' : ''}` : ''}`;
+
+/** Adresse officielle de la boutique : les liens partagés (produits, invitations) l'utilisent toujours, même ouverts depuis l'ancienne adresse. */
+export const SITE_URL = 'https://yeexnakk.com';
+export const publicOrigin = () => (/^(localhost|127\.|\[::1\])/.test(location.hostname) ? location.origin : SITE_URL);

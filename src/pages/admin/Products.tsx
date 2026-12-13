@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { supabase, errorMessage, type Product } from '../../lib/supabase';
-import { fcfa, slugify } from '../../lib/format';
+import { fcfa, publicOrigin, slugify } from '../../lib/format';
 import { PRODUCT_CATEGORIES } from '../../lib/categories';
 import { toEmbed } from '../../lib/video';
 import { Empty, Icon, Modal, Spinner } from '../../components/ui';
@@ -123,7 +123,7 @@ export default function Products() {
 
 function Share({ title, path, onClose }: { title: string; path: string; onClose: () => void }) {
   const [copied, setCopied] = useState<string | null>(null);
-  const url = (src: string) => `${location.origin}${path}?src=${src}`;
+  const url = (src: string) => `${publicOrigin()}${path}?src=${src}`;
   async function copy(src: string) {
     try { await navigator.clipboard.writeText(url(src)); setCopied(src); } catch { setCopied(null); }
   }

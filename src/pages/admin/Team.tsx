@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { supabase, errorMessage, type Order, type Profile, type Role, type Zone } from '../../lib/supabase';
 import { useAuth } from '../../lib/auth';
 import { ALL_DASH, DASH_BLOCKS, DASH_GROUPS, isPending, PERMS, ROLE_LABEL, ROLE_PRESET, type Perm } from '../../lib/perms';
-import { fcfa, normalizePhone, phone as fmtPhone, startOfToday, waLink } from '../../lib/format';
+import { fcfa, normalizePhone, phone as fmtPhone, publicOrigin, startOfToday, waLink } from '../../lib/format';
 import { loadSettings, useSettings } from '../../lib/settings';
 import { Icon, Modal } from '../../components/ui';
 import { CustomerNotifs } from './CustomerNotifs';
@@ -18,7 +18,7 @@ const TABS: { k: Tab; l: string }[] = [
   { k: 'boutique', l: 'Boutique' }, { k: 'notifications', l: 'Notifications clients' }, { k: 'guide', l: 'Comment inviter' },
 ];
 
-const inviteUrl = (token: string) => `${location.origin}/rejoindre/${token}`;
+const inviteUrl = (token: string) => `${publicOrigin()}/rejoindre/${token}`;
 
 /** Espace de travail : l'équipe, ses droits, les invitations et les réglages de la boutique */
 export default function Team() {

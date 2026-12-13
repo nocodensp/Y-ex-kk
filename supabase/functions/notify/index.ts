@@ -8,7 +8,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import * as webpush from 'jsr:@negrel/webpush@0.5.0';
 
 const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-const CONTACT = 'https://yeexnakk.pages.dev';
+const CONTACT = 'https://yeexnakk.com';
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
