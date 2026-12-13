@@ -1,13 +1,18 @@
 import { useEffect, useState } from 'react';
 import { supabase } from './supabase';
 
-export interface Settings { shop_name: string; whatsapp: string | null; call_hours: string; delivery_promise: string }
+export interface Settings {
+  shop_name: string; whatsapp: string | null; call_hours: string; delivery_promise: string;
+  /** numéro à appeler affiché dans le pied de page (sinon le numéro WhatsApp) */
+  call_phone: string | null; address: string; facebook_url: string | null; tiktok_url: string | null;
+}
 
 const FALLBACK: Settings = {
   shop_name: 'Yéex Ñàkk',
   whatsapp: (import.meta.env.VITE_SHOP_WHATSAPP as string | undefined) || null,
   call_hours: 'Lun–Sam, 9 h–21 h',
   delivery_promise: 'Livraison en 24 h à Dakar',
+  call_phone: null, address: 'Dakar, Sénégal', facebook_url: null, tiktok_url: null,
 };
 
 let cache: Settings | null = null;

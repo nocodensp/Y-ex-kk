@@ -29,6 +29,9 @@ export default function Team() {
   const [today, setToday] = useState<Order[]>([]);
   const [inviting, setInviting] = useState(false);
   const [editing, setEditing] = useState<Profile | null>(null);
+  const [removing, setRemoving] = useState<Profile | null>(null);
+  const [showRemoved, setShowRemoved] = useState(false);
+  const [teamErr, setTeamErr] = useState<string | null>(null);
 
   const loadTeam = () => supabase.from('profiles').select('*').order('created_at').then(({ data }) => setTeam((data ?? []) as Profile[]));
   const loadInvites = () => supabase.from('invitations').select('*').order('created_at', { ascending: false }).limit(100)
@@ -43,7 +46,13 @@ export default function Team() {
   const nameOf = (id: string | null) => team.find((p) => p.id === id)?.full_name ?? '—';
   const owner = team.find((p) => p.is_owner);
   const requests = team.filter((p) => !p.is_owner && isPending(p) && p.active);
-  const others = team.filter((p) => !p.is_owner && !(isPending(p) && p.active));
+  const others = team.filter((p) => !p.is_owner && !p.removed_at && !(isPending(p) && p.active));
+  const removed = team.filter((p) => !p.is_owner && p.removed_at);
+  async function restore(p: Profile) {
+    setTeamErr(null);
+    const { error } = await supabase.rpc('restore_member', { p_member: p.id });
+    if (error) setTeamErr(errorMessage(error)); else loadTeam();
+  }
   const [reviewing, setReviewing] = useState<Profile | null>(null);
   const pending = invites.filter((i) => !i.used_at && new Date(i.expires_at) > new Date());
   // les liens ne durent que 15 minutes : on rafraîchit l'affichage chaque minute
@@ -149,10 +158,25 @@ export default function Team() {
                 <div className="row">
                   <button className="btn btn-ghost btn-sm" onClick={() => setEditing(p)}>Modifier les droits</button>
                   {p.phone && <a className="btn btn-soft btn-sm" href={waLink(p.phone)} target="_blank" rel="noreferrer"><Icon name="wa" size={16} /> WhatsApp</a>}
+                  {p.id !== me?.id && <button className="btn btn-ko btn-sm" onClick={() => setRemoving(p)}>Supprimer ce membre</button>}
                 </div>
               </article>
             );
           })}
+          {removed.length > 0 && (
+            <article className="member" style={{ gridColumn: '1 / -1' }}>
+              <button type="button" className="btn btn-ghost btn-sm" style={{ justifySelf: 'start' }} onClick={() => setShowRemoved(!showRemoved)}>
+                {showRemoved ? 'Masquer' : 'Voir'} les membres supprimés ({removed.length})
+              </button>
+              {teamErr && <div className="alert alert-ko">{teamErr}</div>}
+              {showRemoved && removed.map((p) => (
+                <div key={p.id} className="row small" style={{ justifyContent: 'space-between' }}>
+                  <span><b>{p.full_name || '—'}</b> · {ROLE_LABEL[p.role]} · supprimé le {new Date(p.removed_at!).toLocaleDateString('fr-FR')}</span>
+                  <button className="btn btn-soft btn-sm" onClick={() => restore(p)}>Réintégrer</button>
+                </div>
+              ))}
+            </article>
+          )}
           {others.length === 0 && (
             <article className="member" style={{ justifyItems: 'start' }}>
               <b style={{ fontFamily: 'var(--display)', color: 'var(--violet)' }}>Pas encore de membre</b>
@@ -164,7 +188,7 @@ export default function Team() {
       )}
 
       {tab === 'invitations' && (
-        <InvitationsList invites={invites} nameOf={nameOf} onChange={loadInvites} onNew={() => setInviting(true)} />
+        <InvitationsList invites={invites} nameOf={nameOf} zones={zones} isOwner={Boolean(me?.is_owner)} onChange={loadInvites} onNew={() => setInviting(true)} />
       )}
 
       {tab === 'boutique' && <ShopSettings />}
@@ -179,7 +203,7 @@ export default function Team() {
             <li><b>La personne ouvre le lien sur son téléphone,</b> écrit son nom, son e-mail et un mot de passe, puis ajoute l'application à son écran d'accueil et autorise les notifications.</li>
             <li><b>Tu valides son accès.</b> Tu reçois une notification « Nouvelle demande d'accès ». Dans « Membres », vérifie son nom et son numéro, ajuste ses droits, puis clique « Valider l'accès ». Avant ça, il ne voit rien.</li>
           </ol>
-          <div className="alert alert-warn">Pour retirer quelqu'un : « Modifier les droits » puis décoche « Accès actif ». Son historique est conservé. Ton compte d'administrateur principal, lui, ne peut jamais être retiré.</div>
+          <div className="alert alert-warn">Pour retirer quelqu'un : bouton rouge « Supprimer ce membre » sur sa fiche. Il perd tous ses accès et il est déconnecté tout de suite de ses appareils ; son nom reste sur l'historique des commandes. Pour une pause, « Modifier les droits » puis décoche « Accès actif ». Ton compte d'administrateur principal, lui, ne peut jamais être retiré.</div>
           <h3 style={{ fontSize: 16 }}>Les droits disponibles</h3>
           <div className="cards">
             {PERMS.map((x) => <div key={x.key} className="member"><b style={{ color: 'var(--violet)' }}>{x.label}</b><span className="small muted">{x.help}</span></div>)}
@@ -187,6 +211,7 @@ export default function Team() {
         </div>
       )}
 
+      {removing && <RemoveMember p={removing} onClose={() => setRemoving(null)} onDone={() => { setRemoving(null); loadTeam(); }} />}
       {inviting && <Invite zones={zones} isOwner={Boolean(me?.is_owner)} onClose={() => { setInviting(false); loadInvites(); }} />}
       {reviewing && <ReviewMember p={reviewing} zones={zones} isOwner={Boolean(me?.is_owner)} onClose={() => setReviewing(null)} onDone={() => { setReviewing(null); loadTeam(); }} />}
       {editing && <EditMember p={editing} zones={zones} isOwner={Boolean(me?.is_owner)} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); loadTeam(); }} />}
@@ -194,14 +219,23 @@ export default function Team() {
   );
 }
 
-function InvitationsList({ invites, nameOf, onChange, onNew }: { invites: Invitation[]; nameOf: (id: string | null) => string; onChange: () => void; onNew: () => void }) {
+function InvitationsList({ invites, nameOf, zones, isOwner, onChange, onNew }: { invites: Invitation[]; nameOf: (id: string | null) => string; zones: Zone[]; isOwner: boolean; onChange: () => void; onNew: () => void }) {
   const [copied, setCopied] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Invitation | null>(null);
   const now = new Date();
   async function revoke(token: string) {
     const { error } = await supabase.from('invitations').delete().eq('token', token);
+    setConfirming(null);
     if (error) setErr(errorMessage(error)); else onChange();
   }
+  const ask = (i: Invitation, label: string) => confirming === i.token ? (
+    <div className="alert alert-ko stack" style={{ width: '100%' }}>
+      <span>{label}</span>
+      <div className="row"><button className="btn btn-ko btn-sm" onClick={() => revoke(i.token)}>Oui, supprimer</button><button className="btn btn-ghost btn-sm" onClick={() => setConfirming(null)}>Non</button></div>
+    </div>
+  ) : null;
   if (invites.length === 0) {
     return <div className="card empty"><b>Aucune invitation</b><button className="btn btn-primary btn-sm" onClick={onNew}>Inviter quelqu'un</button></div>;
   }
@@ -222,20 +256,53 @@ function InvitationsList({ invites, nameOf, onChange, onNew }: { invites: Invita
             </div>
             <div className="chips">{PERMS.filter((x) => i.permissions.includes(x.key)).map((x) => <span key={x.key}>{x.label}</span>)}</div>
             {used && <p className="small muted">Utilisée par {nameOf(i.used_by)} le {new Date(i.used_at!).toLocaleDateString('fr-FR')}</p>}
+            {(used || expired) && (confirming === i.token ? ask(i, "Supprimer cette invitation de la liste ? Le membre déjà inscrit n'est pas touché.")
+              : <button className="btn btn-ghost btn-sm" style={{ justifySelf: 'start' }} onClick={() => setConfirming(i.token)}>Supprimer de la liste</button>)}
             {!used && !expired && (
               <>
                 <p className="small muted">Expire à {new Date(i.expires_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} (dans {Math.max(1, Math.ceil((new Date(i.expires_at).getTime() - now.getTime()) / 60000))} min)</p>
                 <div className="row">
                   <button className="btn btn-soft btn-sm" onClick={async () => { try { await navigator.clipboard.writeText(inviteUrl(i.token)); setCopied(i.token); } catch { /* */ } }}><Icon name="copy" size={16} /> {copied === i.token ? 'Copié' : 'Copier le lien'}</button>
                   <a className="btn btn-ok btn-sm" href={`https://wa.me/?text=${encodeURIComponent(`Bienvenue dans l'équipe Yéex Ñàkk ! Crée ton accès ici : ${inviteUrl(i.token)}`)}`} target="_blank" rel="noreferrer"><Icon name="wa" size={16} /> WhatsApp</a>
-                  <button className="btn btn-ko btn-sm" onClick={() => revoke(i.token)}>Annuler l'invitation</button>
+                  <button className="btn btn-ghost btn-sm" onClick={() => setEditing(i)}>Modifier</button>
+                  <button className="btn btn-ko btn-sm" onClick={() => setConfirming(i.token)}>Supprimer l'invitation</button>
                 </div>
+                {ask(i, 'Supprimer cette invitation ? Le lien ne marchera plus.')}
               </>
             )}
           </article>
         );
       })}
+      {editing && <EditInvitation inv={editing} zones={zones} isOwner={isOwner} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); onChange(); }} />}
     </div>
+  );
+}
+
+function EditInvitation({ inv, zones, isOwner, onClose, onSaved }: { inv: Invitation; zones: Zone[]; isOwner: boolean; onClose: () => void; onSaved: () => void }) {
+  const [role, setRole] = useState<Role>(inv.role);
+  const [perms, setPerms] = useState<Perm[]>(inv.permissions as Perm[]);
+  const [name, setName] = useState(inv.full_name);
+  const [zoneIds, setZoneIds] = useState<string[]>(inv.zone_ids ?? []);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  async function save() {
+    setBusy(true); setErr(null);
+    const { error } = await supabase.from('invitations').update({ role, full_name: name.trim(), permissions: perms, zone_ids: perms.includes('livraison') ? zoneIds : [] }).eq('token', inv.token);
+    setBusy(false);
+    if (error) { setErr(errorMessage(error)); return; }
+    onSaved();
+  }
+  return (
+    <Modal label="Modifier l'invitation" onClose={onClose} wide>
+      <h2>Modifier l'invitation</h2>
+      <p className="small muted">Le lien reste le même et expire toujours à la même heure.</p>
+      <label className="field"><span>Nom de la personne</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></label>
+      <RightsEditor role={role} setRole={setRole} perms={perms} setPerms={setPerms} isOwner={isOwner} />
+      {perms.includes('livraison') && <div className="field"><span>Zones de livraison</span><ZonePicker zones={zones} value={zoneIds} onChange={setZoneIds} /></div>}
+      {err && <div className="alert alert-ko">{err}</div>}
+      <button className="btn btn-primary btn-block" onClick={save} disabled={busy}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>
+      <button className="btn btn-ghost btn-block" onClick={onClose}>Annuler</button>
+    </Modal>
   );
 }
 
@@ -245,15 +312,23 @@ function ShopSettings() {
   const [wa, setWa] = useState(s.whatsapp ?? '');
   const [hours, setHours] = useState(s.call_hours);
   const [promise, setPromise] = useState(s.delivery_promise);
+  const [callPhone, setCallPhone] = useState(s.call_phone ?? '');
+  const [address, setAddress] = useState(s.address);
+  const [fb, setFb] = useState(s.facebook_url ?? '');
+  const [tk, setTk] = useState(s.tiktok_url ?? '');
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
-  useEffect(() => { setName(s.shop_name); setWa(s.whatsapp ?? ''); setHours(s.call_hours); setPromise(s.delivery_promise); }, [s]);
+  useEffect(() => { setName(s.shop_name); setWa(s.whatsapp ?? ''); setHours(s.call_hours); setPromise(s.delivery_promise); setCallPhone(s.call_phone ?? ''); setAddress(s.address); setFb(s.facebook_url ?? ''); setTk(s.tiktok_url ?? ''); }, [s]);
 
   async function save(e: FormEvent) {
     e.preventDefault();
     setMsg(null);
     const w = wa.trim() ? normalizePhone(wa) : null;
     if (wa.trim() && !w) { setMsg({ ok: false, t: 'Numéro WhatsApp sénégalais attendu : 77 123 45 67.' }); return; }
-    const { error } = await supabase.from('settings').update({ shop_name: name.trim(), whatsapp: w, call_hours: hours.trim(), delivery_promise: promise.trim() }).eq('id', 1);
+    const c = callPhone.trim() ? normalizePhone(callPhone) : null;
+    if (callPhone.trim() && !c) { setMsg({ ok: false, t: 'Numéro à appeler : numéro sénégalais attendu, ex. 77 123 45 67.' }); return; }
+    const url = (v: string) => { const x = v.trim(); return !x ? null : /^https?:\/\//i.test(x) ? x : `https://${x}`; };
+    const { error } = await supabase.from('settings').update({ shop_name: name.trim(), whatsapp: w, call_hours: hours.trim(), delivery_promise: promise.trim(),
+      call_phone: c, address: address.trim(), facebook_url: url(fb), tiktok_url: url(tk) }).eq('id', 1);
     if (error) { setMsg({ ok: false, t: errorMessage(error) }); return; }
     await loadSettings(true);
     setMsg({ ok: true, t: 'Enregistré. La boutique affiche déjà ces informations.' });
@@ -267,6 +342,13 @@ function ShopSettings() {
         <input className="input" value={wa} onChange={(e) => setWa(e.target.value)} inputMode="tel" placeholder="77 123 45 67" />
         <small>Affiché sur la boutique et après chaque commande pour que le client t'écrive.</small>
       </label>
+      <label className="field"><span>Numéro à appeler (service client)</span>
+        <input className="input" value={callPhone} onChange={(e) => setCallPhone(e.target.value)} inputMode="tel" placeholder="Laisse vide pour utiliser le numéro WhatsApp" />
+        <small>Affiché en bas de la boutique : « Besoin d'aide ? Appelle-nous ».</small>
+      </label>
+      <label className="field"><span>Adresse ou zone couverte</span><input className="input" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Dakar, Sénégal" /></label>
+      <label className="field"><span>Page Facebook (facultatif)</span><input className="input" value={fb} onChange={(e) => setFb(e.target.value)} placeholder="facebook.com/yeexnakk" /></label>
+      <label className="field"><span>Compte TikTok (facultatif)</span><input className="input" value={tk} onChange={(e) => setTk(e.target.value)} placeholder="tiktok.com/@yeexnakk" /></label>
       <label className="field"><span>Horaires d'appel</span><input className="input" value={hours} onChange={(e) => setHours(e.target.value)} /></label>
       <label className="field"><span>Promesse de livraison</span><input className="input" value={promise} onChange={(e) => setPromise(e.target.value)} /></label>
       {msg && <div className={`alert ${msg.ok ? 'alert-ok' : 'alert-ko'}`}>{msg.t}</div>}
@@ -462,6 +544,34 @@ function ReviewMember({ p, zones, isOwner, onClose, onDone }: { p: Profile; zone
       <button className="btn btn-ok btn-block" disabled={busy} onClick={() => decide(true)}><Icon name="check" /> Valider l'accès</button>
       <button className="btn btn-ko btn-block" disabled={busy} onClick={() => decide(false)}>Refuser cette personne</button>
       <button className="btn btn-ghost btn-block" disabled={busy} onClick={onClose}>Décider plus tard</button>
+    </Modal>
+  );
+}
+
+function RemoveMember({ p, onClose, onDone }: { p: Profile; onClose: () => void; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [typed, setTyped] = useState('');
+  async function remove() {
+    setBusy(true); setErr(null);
+    const { error } = await supabase.rpc('remove_member', { p_member: p.id });
+    setBusy(false);
+    if (error) { setErr(errorMessage(error)); return; }
+    onDone();
+  }
+  return (
+    <Modal label="Supprimer ce membre" onClose={() => { if (!busy) onClose(); }}>
+      <h2>Supprimer {p.full_name || 'ce membre'} ?</h2>
+      <ul className="small" style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 4 }}>
+        <li>Il perd <b>tous ses accès</b> et il est <b>déconnecté tout de suite</b> de ses téléphones.</li>
+        <li>Il ne pourra plus se reconnecter avec son compte.</li>
+        <li>Ses livraisons pas encore faites reviennent à attribuer à un autre livreur.</li>
+        <li>Son nom reste sur l'historique des commandes déjà traitées.</li>
+      </ul>
+      <label className="field"><span>Pour confirmer, écris SUPPRIMER</span><input className="input" value={typed} onChange={(e) => setTyped(e.target.value)} autoCapitalize="characters" /></label>
+      {err && <div className="alert alert-ko">{err}</div>}
+      <button className="btn btn-ko btn-block" onClick={remove} disabled={busy || typed.trim().toUpperCase() !== 'SUPPRIMER'}>{busy ? 'Suppression…' : 'Supprimer définitivement ses accès'}</button>
+      <button className="btn btn-ghost btn-block" onClick={onClose} disabled={busy}>Annuler</button>
     </Modal>
   );
 }

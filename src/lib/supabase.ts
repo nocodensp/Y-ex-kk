@@ -24,7 +24,15 @@ export interface Product {
   flash_end_action: 'fermer' | 'prix_normal';
   availability: 'disponible' | 'bientot'; expected_date: string | null; expected_note: string; preorder_limit: number | null;
   offer_buy: number | null; offer_get: number | null; free_delivery: boolean; gift_text: string;
+  /** mis en avant en haut de la boutique */
+  featured?: boolean; archived_at?: string | null;
   created_at: string;
+}
+
+/** Grande bande d'annonce en haut de la boutique */
+export interface Banner {
+  id: string; image_url: string; title: string; subtitle: string; button_text: string;
+  product_id: string | null; active: boolean; sort_order: number; ends_at: string | null; created_at: string;
 }
 
 export interface Order {
@@ -47,6 +55,8 @@ export interface Profile {
   is_owner: boolean; permissions: string[];
   /** null = compte créé avec un lien d'invitation, en attente de validation */
   approved_at: string | null; invited_as: string; created_at: string;
+  /** date à laquelle le membre a été supprimé de l'équipe (accès retirés, compte bloqué) */
+  removed_at?: string | null;
 }
 
 /** Messages d'erreur lisibles pour les codes levés par les fonctions SQL. */
@@ -74,6 +84,8 @@ const ERRORS: Record<string, string> = {
   APPEL_NON_RESERVE: 'Prends en charge cet appel avant de le traiter.',
   ECART_CAISSE_JUSTIFICATION: 'Indique une explication pour la différence de caisse.',
   RIEN_A_DECLARER: "Il n'y a plus d'argent à déclarer : tout est déjà signalé ou confirmé.",
+  PRODUIT_COMMANDES_EN_COURS: 'Ce produit a encore des commandes en cours : termine-les ou annule-les avant de le supprimer.',
+  PRODUIT_INTROUVABLE: 'Produit introuvable. Actualise la page.',
   CAISSE_DEJA_VERSEE: 'Cette remise a déjà été enregistrée. Actualise la page.',
   MONTANT_CAISSE_INVALIDE: 'Le montant remis est invalide.',
   DEJA_VALIDE: 'Ce membre a déjà été validé.',

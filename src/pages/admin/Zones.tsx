@@ -1,51 +1,115 @@
 import { useEffect, useState } from 'react';
 import { supabase, errorMessage, type Zone } from '../../lib/supabase';
 import { fcfa } from '../../lib/format';
+import { Modal } from '../../components/ui';
 
 export default function Zones() {
   const [zones, setZones] = useState<Zone[]>([]);
   const [name, setName] = useState('');
   const [fee, setFee] = useState('');
   const [err, setErr] = useState<string | null>(null);
-  const load = () => supabase.from('zones').select('*').order('sort_order').then(({ data }) => setZones((data ?? []) as Zone[]));
+  const [editing, setEditing] = useState<Zone | null>(null);
+  const load = () => supabase.from('zones').select('*').order('sort_order').order('name').then(({ data }) => setZones((data ?? []) as Zone[]));
   useEffect(() => { load(); }, []);
 
   async function add() {
     setErr(null);
-    if (!name.trim()) return;
+    if (name.trim().length < 2) { setErr('Écris le nom du quartier.'); return; }
     const { error } = await supabase.from('zones').insert({ name: name.trim(), delivery_fee: Number(fee || 0), sort_order: zones.length + 1 });
-    if (error) setErr(errorMessage(error)); else { setName(''); setFee(''); load(); }
+    if (error) setErr(error.code === '23505' ? 'Ce quartier existe déjà.' : errorMessage(error)); else { setName(''); setFee(''); load(); }
   }
   async function update(z: Zone, patch: Partial<Zone>) {
+    setErr(null);
     const { error } = await supabase.from('zones').update(patch).eq('id', z.id);
     if (error) setErr(errorMessage(error)); else load();
+  }
+  async function move(i: number, dir: -1 | 1) {
+    const a = zones[i], b = zones[i + dir];
+    if (!a || !b) return;
+    await supabase.from('zones').update({ sort_order: i + dir + 1 }).eq('id', a.id);
+    await supabase.from('zones').update({ sort_order: i + 1 }).eq('id', b.id);
+    load();
   }
 
   return (
     <>
-      <div className="page-head"><div><h1>Zones de livraison</h1><p className="muted small">Les clients choisissent leur quartier dans cette liste ; les frais s'ajoutent automatiquement.</p></div></div>
+      <div className="page-head"><div><h1>Zones de livraison</h1><p className="muted small">Les clients choisissent leur quartier dans cette liste ; les frais s'ajoutent automatiquement. Touche « Modifier » pour changer un quartier.</p></div></div>
       <div className="tablewrap">
         <table className="t rt">
-          <thead><tr><th>Quartier</th><th>Frais de livraison</th><th>Visible</th></tr></thead>
+          <thead><tr><th>Quartier</th><th>Frais de livraison</th><th>Visible</th><th>Ordre</th><th></th></tr></thead>
           <tbody>
-            {zones.map((z) => (
-              <tr key={z.id}>
+            {zones.map((z, i) => (
+              <tr key={z.id} style={z.active ? undefined : { opacity: 0.6 }}>
                 <td className="head">{z.name}</td>
-                <td data-label="Frais"><input className="input tab" style={{ minHeight: 38, maxWidth: 140 }} inputMode="numeric" defaultValue={z.delivery_fee}
-                  onBlur={(e) => { const v = Number(e.target.value.replace(/\D/g, '') || 0); if (v !== z.delivery_fee) update(z, { delivery_fee: v }); }} />
-                  <span className="muted small"> {fcfa(z.delivery_fee)}</span></td>
-                <td data-label="Visible"><input type="checkbox" checked={z.active} onChange={(e) => update(z, { active: e.target.checked })} aria-label={`Afficher ${z.name}`} /></td>
+                <td data-label="Frais" className="tab"><b>{fcfa(z.delivery_fee)}</b></td>
+                <td data-label="Visible"><label className="row small" style={{ gap: 6 }}><input type="checkbox" checked={z.active} onChange={(e) => update(z, { active: e.target.checked })} />{z.active ? 'Visible' : 'Masqué'}</label></td>
+                <td data-label="Ordre"><div className="row" style={{ gap: 4 }}>
+                  <button className="btn btn-soft btn-sm" onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Monter ${z.name}`}>↑</button>
+                  <button className="btn btn-soft btn-sm" onClick={() => move(i, 1)} disabled={i === zones.length - 1} aria-label={`Descendre ${z.name}`}>↓</button>
+                </div></td>
+                <td><button className="btn btn-ghost btn-sm" onClick={() => setEditing(z)}>Modifier</button></td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
       <div className="card row">
-        <input className="input" style={{ flex: '2 1 200px' }} placeholder="Nouveau quartier" value={name} onChange={(e) => setName(e.target.value)} />
+        <input className="input" style={{ flex: '2 1 200px' }} placeholder="Nouveau quartier" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
         <input className="input" style={{ flex: '1 1 120px' }} placeholder="Frais (F CFA)" inputMode="numeric" value={fee} onChange={(e) => setFee(e.target.value.replace(/\D/g, ''))} />
         <button className="btn btn-primary" onClick={add}>Ajouter</button>
       </div>
       {err && <div className="alert alert-ko">{err}</div>}
+      {editing && <EditZone z={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
     </>
+  );
+}
+
+function EditZone({ z, onClose, onSaved }: { z: Zone; onClose: () => void; onSaved: () => void }) {
+  const [name, setName] = useState(z.name);
+  const [fee, setFee] = useState(String(z.delivery_fee));
+  const [active, setActive] = useState(z.active);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  async function save() {
+    if (name.trim().length < 2) { setErr('Écris le nom du quartier.'); return; }
+    setBusy(true); setErr(null);
+    const { error } = await supabase.from('zones').update({ name: name.trim(), delivery_fee: Number(fee || 0), active }).eq('id', z.id);
+    setBusy(false);
+    if (error) { setErr(error.code === '23505' ? 'Un autre quartier porte déjà ce nom.' : errorMessage(error)); return; }
+    onSaved();
+  }
+  async function remove() {
+    setBusy(true); setErr(null);
+    const { error } = await supabase.from('zones').delete().eq('id', z.id);
+    setBusy(false);
+    if (error) {
+      setConfirmDelete(false);
+      setErr(error.code === '23503'
+        ? 'Ce quartier a déjà des commandes : il ne peut pas être supprimé. Décoche « Visible par les clients » pour le masquer.'
+        : errorMessage(error));
+      return;
+    }
+    onSaved();
+  }
+
+  return (
+    <Modal label="Modifier le quartier" onClose={onClose}>
+      <h2>Modifier « {z.name} »</h2>
+      <label className="field"><span>Nom du quartier</span><input className="input" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} /></label>
+      <label className="field"><span>Frais de livraison (F CFA)</span><input className="input tab" inputMode="numeric" value={fee} onChange={(e) => setFee(e.target.value.replace(/\D/g, ''))} />
+        <small>Les commandes déjà passées gardent leurs frais ; le nouveau montant vaut pour les prochaines.</small></label>
+      <label className="row"><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} /> Visible par les clients</label>
+      {err && <div className="alert alert-ko">{err}</div>}
+      <button className="btn btn-primary btn-block" onClick={save} disabled={busy}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>
+      {!confirmDelete
+        ? <button className="btn btn-ko btn-block" onClick={() => setConfirmDelete(true)} disabled={busy}>Supprimer ce quartier</button>
+        : <div className="alert alert-ko stack">
+            <span>Supprimer définitivement « {z.name} » ? Les livreurs de ce quartier ne le verront plus.</span>
+            <div className="row"><button className="btn btn-ko btn-sm" onClick={remove} disabled={busy}>Oui, supprimer</button><button className="btn btn-ghost btn-sm" onClick={() => setConfirmDelete(false)}>Non</button></div>
+          </div>}
+      <button className="btn btn-ghost btn-block" onClick={onClose}>Retour</button>
+    </Modal>
   );
 }

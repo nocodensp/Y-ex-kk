@@ -19,13 +19,13 @@ Règles intégrées : numéro sénégalais vérifié, anti-doublon (même numér
 - Supabase (offre Free) : base de données, comptes de l'équipe, temps réel, photos
 - Hébergement : Cloudflare Pages (gratuit, usage commercial autorisé)
 
-Toute la logique sensible (prix, stock, statuts, droits et suivi des règlements livreurs) est côté serveur, dans les migrations Supabase `0001` à `0005`. Les règles d'accès (RLS) empêchent un livreur de voir autre chose que ses colis.
+Toute la logique sensible (prix, stock, statuts, droits et suivi des règlements livreurs) est côté serveur, dans les migrations Supabase `0001` à `0014`. Les règles d'accès (RLS) empêchent un livreur de voir autre chose que ses colis.
 
 ## Mise en route
 
 ### 1. Supabase
 1. Sur supabase.com, crée un projet (offre **Free**, région **Paris / eu-west-3**, la plus proche de Dakar).
-2. Dans **SQL Editor**, exécute les fichiers de `supabase/migrations/` dans l'ordre : `0001_init.sql` à `0007_commandes_hors_ligne.sql`.
+2. Dans **SQL Editor**, exécute les fichiers de `supabase/migrations/` dans l'ordre : `0001_init.sql` à `0014_vedette_annonces_suppression.sql`.
    - Si `0001_init.sql` est déjà appliqué, ne le relance pas : exécute seulement les migrations suivantes qui manquent, toujours dans l'ordre.
 3. **Authentication → Sign In / Providers → Email** : désactive **Confirm email**. Les membres de l'équipe sont invités par un lien à usage unique, pas besoin d'e-mail de confirmation (l'offre gratuite n'en envoie que 2 par heure).
 4. **Project Settings → API** : renseigne l'URL du projet et la clé `anon` (publique) dans le fichier `.env` local.

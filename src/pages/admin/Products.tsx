@@ -4,6 +4,8 @@ import { fcfa, slugify } from '../../lib/format';
 import { PRODUCT_CATEGORIES } from '../../lib/categories';
 import { toEmbed } from '../../lib/video';
 import { Empty, Icon, Modal, Spinner } from '../../components/ui';
+import { compress } from '../../lib/image';
+import Banners from './Banners';
 
 const SOURCES = [{ k: 'fb', l: 'Facebook' }, { k: 'ig', l: 'Instagram' }, { k: 'wa', l: 'WhatsApp' }, { k: 'tt', l: 'TikTok' }];
 
@@ -14,8 +16,9 @@ export default function Products() {
   const [shopShare, setShopShare] = useState(false);
   const [excelBusy, setExcelBusy] = useState(false);
   const [excelFeedback, setExcelFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [view, setView] = useState<'produits' | 'annonces'>('produits');
 
-  const load = () => supabase.from('products').select('*').order('created_at', { ascending: false })
+  const load = () => supabase.from('products').select('*').is('archived_at', null).order('created_at', { ascending: false })
     .then(({ data }) => setList((data ?? []) as Product[]));
   useEffect(() => {
     load();
@@ -68,6 +71,11 @@ export default function Products() {
           <button className="btn btn-buy btn-sm" onClick={() => setEdit('new')}><Icon name="plus" /> Nouveau produit</button>
         </div>
       </div>
+      <div className="segmented" role="tablist" style={{ marginBottom: 14, width: 'fit-content' }}>
+        <button role="tab" aria-selected={view === 'produits'} className={view === 'produits' ? 'on' : ''} onClick={() => setView('produits')}>Produits</button>
+        <button role="tab" aria-selected={view === 'annonces'} className={view === 'annonces' ? 'on' : ''} onClick={() => setView('annonces')}>Annonces de la boutique</button>
+      </div>
+      {view === 'annonces' ? <Banners products={list ?? []} /> : <>
       {excelFeedback && <div className={`alert ${excelFeedback.ok ? 'alert-ok' : 'alert-ko'} product-excel-feedback`} role="status">{excelFeedback.text}</div>}
       <p className="product-excel-help small muted">Télécharge le modèle vierge ou exporte le catalogue, puis importe le classeur rempli. Les produits arrivent en brouillon ; les photos sont facultatives à l’import (4 URL maximum) et peuvent être ajoutées depuis « Modifier » avant publication.</p>
       {!list ? <Spinner /> : list.length === 0 ? (
@@ -83,7 +91,7 @@ export default function Products() {
                   <tr key={p.id}>
                     <td className="head"><div className="row" style={{ flexWrap: 'nowrap' }}>
                       {p.photos[0] ? <img className="prod-thumb" src={p.photos[0]} alt="" /> : <span className="prod-thumb" />}
-                      <span><b style={{ fontWeight: 600 }}>{p.name}</b><div className="muted small">/p/{p.slug}</div></span>
+                      <span><b style={{ fontWeight: 600 }}>{p.name}</b>{p.featured && <span className="pill-vedette">★ Vedette</span>}<div className="muted small">/p/{p.slug}</div></span>
                     </div></td>
                     <td data-label="Prix" className="tab" style={{ whiteSpace: 'nowrap' }}>{fcfa(p.price)}</td>
                     <td data-label="Stock" className="tab">{p.stock}</td>
@@ -104,6 +112,7 @@ export default function Products() {
           </table>
         </div>
       )}
+      </>}
       {edit && <Editor product={edit === 'new' ? null : edit} categories={[...new Set((list ?? []).map((p) => p.category))].sort()}
         onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load(); }} />}
       {share && <Share title={`« ${share.name} »`} path={`/p/${share.slug}`} onClose={() => setShare(null)} />}
@@ -136,17 +145,6 @@ function Share({ title, path, onClose }: { title: string; path: string; onClose:
 }
 
 /** Réduit une photo à 1200 px et la convertit en JPEG (léger, et lu par Facebook et WhatsApp pour l'aperçu des liens) */
-async function compress(file: File): Promise<Blob> {
-  const bmp = await createImageBitmap(file);
-  const scale = Math.min(1, 1200 / Math.max(bmp.width, bmp.height));
-  const c = document.createElement('canvas');
-  c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
-  const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, c.width, c.height);
-  ctx.drawImage(bmp, 0, 0, c.width, c.height);
-  return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('compression'))), 'image/jpeg', 0.82));
-}
-
 const toLocalInput = (iso: string | null) => {
   if (!iso) return '';
   const d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
@@ -179,6 +177,9 @@ function Editor({ product, categories, onClose, onSaved }: { product: Product | 
   const [desc, setDesc] = useState(product?.description ?? '');
   const [flash, setFlash] = useState(toLocalInput(product?.flash_ends_at ?? null));
   const [active, setActive] = useState(product?.active ?? true);
+  const [featured, setFeatured] = useState(product?.featured ?? false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [photoToRemove, setPhotoToRemove] = useState<string | null>(null);
   const [photos, setPhotos] = useState<string[]>(product?.photos ?? []);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -206,6 +207,15 @@ function Editor({ product, categories, onClose, onSaved }: { product: Product | 
     finally { if (added.length) setPhotos((p) => [...p, ...added]); setBusy(false); }
   }
 
+  async function remove() {
+    if (!product) return;
+    setBusy(true); setErr(null);
+    const { error } = await supabase.rpc('delete_product', { p_product: product.id });
+    setBusy(false);
+    if (error) { setConfirmDelete(false); setErr(errorMessage(error)); return; }
+    onSaved();
+  }
+
   async function save(e: FormEvent) {
     e.preventDefault();
     setErr(null);
@@ -215,7 +225,7 @@ function Editor({ product, categories, onClose, onSaved }: { product: Product | 
       stock: Number(stock || 0), low_stock_alert: Number(alertAt || 0), description: desc,
       category: category.trim() || 'Divers', usage_notes: usage, video_url: video.trim() || null,
       flash_end_action: endAction === 'prix_normal' && oldPrice ? 'prix_normal' : 'fermer',
-      flash_ends_at: availability === 'disponible' && flash ? new Date(flash).toISOString() : null, active, photos,
+      flash_ends_at: availability === 'disponible' && flash ? new Date(flash).toISOString() : null, active, photos, featured,
       availability, expected_date: availability === 'bientot' && expectedDate ? expectedDate : null,
       expected_note: availability === 'bientot' ? expectedNote.trim() : '',
       preorder_limit: availability === 'bientot' && preorderLimit ? Number(preorderLimit) : null,
@@ -343,8 +353,15 @@ function Editor({ product, categories, onClose, onSaved }: { product: Product | 
             {photos.map((src) => (
               <div key={src} style={{ position: 'relative' }}>
                 <img className="prod-thumb" src={src} alt="" style={{ width: 72, height: 72 }} />
-                <button type="button" aria-label="Retirer la photo" disabled={busy} onClick={() => setPhotos((p) => p.filter((x) => x !== src))}
+                <button type="button" aria-label="Retirer la photo" disabled={busy} onClick={() => setPhotoToRemove(src)}
                   style={{ position: 'absolute', top: -6, right: -6, width: 24, height: 24, borderRadius: '50%', border: 0, background: 'var(--ko)', color: '#fff', cursor: 'pointer' }}>×</button>
+                {photoToRemove === src && (
+                  <div className="photo-confirm">
+                    <span>Retirer ?</span>
+                    <button type="button" className="btn btn-ko btn-sm" onClick={() => { setPhotos((p) => p.filter((x) => x !== src)); setPhotoToRemove(null); }}>Oui</button>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPhotoToRemove(null)}>Non</button>
+                  </div>
+                )}
               </div>
             ))}
             {photos.length < 4
@@ -357,6 +374,16 @@ function Editor({ product, categories, onClose, onSaved }: { product: Product | 
           {photoNotice && <small className="muted" role="status">{photoNotice}</small>}
         </div>
         <label className="row small" style={{ gap: 8 }}><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} /> Visible en ligne</label>
+        <label className="right" style={{ cursor: 'pointer' }}>
+          <input type="checkbox" checked={featured} onChange={(e) => setFeatured(e.target.checked)} />
+          <span><b>★ Mettre en vedette</b><br /><span className="small muted">Le produit s'affiche en haut de la boutique, dans « En vedette », avant les autres produits.</span></span>
+        </label>
+        {product && (!confirmDelete
+          ? <button type="button" className="btn btn-ko btn-sm" style={{ justifySelf: 'start' }} onClick={() => setConfirmDelete(true)} disabled={busy}>Supprimer ce produit</button>
+          : <div className="alert alert-ko stack">
+              <span><b>Supprimer « {product.name} » ?</b> Il disparaît de la boutique et de cette liste. S'il a déjà été commandé, il reste visible dans l'historique des commandes.</span>
+              <div className="row"><button type="button" className="btn btn-ko btn-sm" onClick={remove} disabled={busy}>Oui, supprimer</button><button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirmDelete(false)}>Non</button></div>
+            </div>)}
         {err && <div className="alert alert-ko">{err}</div>}
         </div>
         <div className="product-form-actions">
