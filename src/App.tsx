@@ -5,6 +5,7 @@ import Home from './pages/public/Home';
 import ProductPage from './pages/public/ProductPage';
 import Login from './pages/staff/Login';
 import Join from './pages/staff/Join';
+import Pending from './pages/staff/Pending';
 import Calls from './pages/staff/Calls';
 import Deliveries from './pages/staff/Deliveries';
 import { StaffLayout } from './pages/staff/StaffLayout';
@@ -42,6 +43,7 @@ export default function App() {
             <Route path="/p/:slug" element={<ProductPage />} />
             <Route path="/connexion" element={<Login />} />
             <Route path="/rejoindre/:token" element={<Join />} />
+            <Route path="/en-attente" element={<Pending />} />
             <Route path="/appels" element={<StaffLayout need="appels"><Calls /></StaffLayout>} />
             <Route path="/livraison" element={<StaffLayout need="livraison"><Deliveries /></StaffLayout>} />
             <Route path="/admin" element={<StaffLayout need="tableau_de_bord"><Dashboard /></StaffLayout>} />

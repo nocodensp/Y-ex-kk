@@ -492,3 +492,13 @@ html.has-pwa-prompt .cash { bottom: calc(80px + env(safe-area-inset-bottom)); }
   .pmedia .pdetails { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #C9B6E3 transparent; }
   .pmedia:not(:has(.pdetails)) .gallery .main { height: clamp(240px, calc(70dvh / var(--z, 1)), 760px); }
 }
+
+/* Espace de travail : demandes d'accès et blocs du tableau de bord */
+.requests { display: grid; gap: 8px; padding: 14px; border-radius: var(--r-lg); background: #FFF6E5; border: 1.5px solid #F5C46B; margin-bottom: 14px; }
+.requests h2 { display: flex; align-items: center; gap: 8px; color: #7A4B00; }
+.member.request { border: 1.5px solid #F5C46B; }
+.right-group { grid-column: 1 / -1; display: grid; gap: 8px; }
+.subrights { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); padding: 12px; border-radius: 12px; background: var(--lavande, #F1EAFB); border-left: 4px solid var(--violet); }
+.subrights > .row { grid-column: 1 / -1; }
+.right.sub { padding: 8px 10px; }
+.money-tag { margin-left: 6px; font: 700 10.5px var(--display); background: #FFE7D6; color: #A23B00; padding: 2px 7px; border-radius: 99px; vertical-align: middle; }

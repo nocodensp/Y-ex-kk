@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { supabase, errorMessage, type Order, type Profile, type Role, type Zone } from '../../lib/supabase';
 import { useAuth } from '../../lib/auth';
-import { PERMS, ROLE_LABEL, ROLE_PRESET, type Perm } from '../../lib/perms';
+import { ALL_DASH, DASH_BLOCKS, isPending, PERMS, ROLE_LABEL, ROLE_PRESET, type Perm } from '../../lib/perms';
 import { fcfa, normalizePhone, phone as fmtPhone, startOfToday, waLink } from '../../lib/format';
 import { loadSettings, useSettings } from '../../lib/settings';
 import { Icon, Modal } from '../../components/ui';
@@ -42,8 +42,13 @@ export default function Team() {
   const zoneNames = (ids: string[]) => ids.map((id) => zones.find((z) => z.id === id)?.name).filter(Boolean).join(', ');
   const nameOf = (id: string | null) => team.find((p) => p.id === id)?.full_name ?? '—';
   const owner = team.find((p) => p.is_owner);
-  const others = team.filter((p) => !p.is_owner);
+  const requests = team.filter((p) => !p.is_owner && isPending(p) && p.active);
+  const others = team.filter((p) => !p.is_owner && !(isPending(p) && p.active));
+  const [reviewing, setReviewing] = useState<Profile | null>(null);
   const pending = invites.filter((i) => !i.used_at && new Date(i.expires_at) > new Date());
+  // les liens ne durent que 15 minutes : on rafraîchit l'affichage chaque minute
+  const [, tick] = useState(0);
+  useEffect(() => { const id = window.setInterval(() => tick((n) => n + 1), 60000); return () => window.clearInterval(id); }, []);
   const activity = useMemo(() => {
     const m = new Map<string, { confirmed: number; delivered: number; cash: number; fees: number; unpaid: number }>();
     const get = (id: string) => { if (!m.has(id)) m.set(id, { confirmed: 0, delivered: 0, cash: 0, fees: 0, unpaid: 0 }); return m.get(id)!; };
@@ -62,7 +67,7 @@ export default function Team() {
       <div className="page-head">
         <div>
           <h1>Espace de travail</h1>
-          <p className="muted small">{others.filter((p) => p.active).length + 1} membre{others.length ? 's' : ''} actif{others.length ? 's' : ''} · {pending.length} invitation{pending.length > 1 ? 's' : ''} en attente</p>
+          <p className="muted small">{others.filter((p) => p.active && !isPending(p)).length + 1} membre{others.length ? 's' : ''} actif{others.length ? 's' : ''} · {pending.length} invitation{pending.length > 1 ? 's' : ''} en cours{requests.length > 0 ? ` · ${requests.length} accès à valider` : ''}</p>
         </div>
         <button className="btn btn-buy btn-sm" onClick={() => setInviting(true)}><Icon name="plus" /> Inviter quelqu'un</button>
       </div>
@@ -70,10 +75,38 @@ export default function Team() {
       <div className="segmented" role="tablist">
         {TABS.map((t) => (
           <button key={t.k} role="tab" aria-selected={tab === t.k} className={tab === t.k ? 'on' : ''} onClick={() => setTab(t.k)}>
-            {t.l}{t.k === 'invitations' && pending.length > 0 && <span className="count">{pending.length}</span>}
+            {t.l}{t.k === 'invitations' && pending.length > 0 && <span className="count">{pending.length}</span>}{t.k === 'membres' && requests.length > 0 && <span className="count">{requests.length}</span>}
           </button>
         ))}
       </div>
+
+      {tab === 'membres' && requests.length > 0 && (
+        <section className="requests" aria-label="Demandes d'accès à valider">
+          <h2 style={{ fontSize: 17 }}><Icon name="shield" size={18} /> {requests.length === 1 ? 'Une personne attend' : `${requests.length} personnes attendent`} ta validation</h2>
+          <p className="small muted">Ces comptes ont été créés avec un lien d'invitation. Ils n'ont accès à rien tant que tu n'as pas validé. Vérifie que c'est bien la bonne personne avant d'accepter.</p>
+          <div className="cards">
+            {requests.map((p) => (
+              <article key={p.id} className="member request">
+                <div className="mtop">
+                  <span className="avatar">{(p.full_name || '?').slice(0, 1).toUpperCase()}</span>
+                  <div className="mid">
+                    <b>{p.full_name || '—'}</b>
+                    <span className="small muted">{ROLE_LABEL[p.role]}{p.phone ? ` · ${fmtPhone(p.phone)}` : ''} · inscrit le {new Date(p.created_at).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+                  </div>
+                  <span className="pill st-a_rappeler">À valider</span>
+                </div>
+                {p.invited_as && p.invited_as.trim().toLowerCase() !== p.full_name.trim().toLowerCase() && (
+                  <div className="alert alert-warn small">Invitation créée pour « <b>{p.invited_as}</b> », mais le compte s'appelle « <b>{p.full_name}</b> ». Vérifie avant de valider.</div>
+                )}
+                <div className="row">
+                  <button className="btn btn-ok btn-sm" onClick={() => setReviewing(p)}><Icon name="check" size={16} /> Vérifier et valider</button>
+                  {p.phone && <a className="btn btn-soft btn-sm" href={`tel:${p.phone}`}><Icon name="phone" size={16} /> Appeler</a>}
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
 
       {tab === 'membres' && (
         <div className="cards">
@@ -100,7 +133,7 @@ export default function Team() {
                     <b>{p.full_name || '—'}{p.id === me?.id && <span className="muted small"> (toi)</span>}</b>
                     <span className="small muted">{ROLE_LABEL[p.role]}{p.phone ? ` · ${fmtPhone(p.phone)}` : ''}</span>
                   </div>
-                  {p.active ? <span className="pill st-livree">Actif</span> : <span className="pill st-annulee">Retiré</span>}
+                  {p.active ? <span className="pill st-livree">Actif</span> : isPending(p) ? <span className="pill st-annulee">Refusé</span> : <span className="pill st-annulee">Retiré</span>}
                 </div>
                 <div className="chips">
                   {PERMS.filter((x) => p.permissions.includes(x.key)).map((x) => <span key={x.key}>{x.label}</span>)}
@@ -138,12 +171,13 @@ export default function Team() {
 
       {tab === 'guide' && (
         <div className="card stack guide">
-          <h2 style={{ fontSize: 20 }}>Inviter un collaborateur en 4 étapes</h2>
+          <h2 style={{ fontSize: 20 }}>Inviter un collaborateur en 5 étapes</h2>
           <ol>
             <li><b>Clique sur « Inviter quelqu'un ».</b> Écris son nom et choisis son rôle : Téléconseiller, Livreur ou Administrateur.</li>
             <li><b>Ajuste ses droits.</b> Coche ce qu'il peut voir et faire. Pour un livreur, choisis ses quartiers : il recevra automatiquement les commandes confirmées de ces zones.</li>
-            <li><b>Envoie le lien par WhatsApp.</b> Il est valable 7 jours et ne sert qu'une seule fois. Tu le retrouves dans l'onglet « Invitations ».</li>
+            <li><b>Envoie le lien par WhatsApp.</b> Il est valable <b>15 minutes</b> et ne sert qu'une seule fois : envoie-le quand la personne est prête. Tu le retrouves dans l'onglet « Invitations ».</li>
             <li><b>La personne ouvre le lien sur son téléphone,</b> écrit son nom, son e-mail et un mot de passe, puis ajoute l'application à son écran d'accueil et autorise les notifications.</li>
+            <li><b>Tu valides son accès.</b> Tu reçois une notification « Nouvelle demande d'accès ». Dans « Membres », vérifie son nom et son numéro, ajuste ses droits, puis clique « Valider l'accès ». Avant ça, il ne voit rien.</li>
           </ol>
           <div className="alert alert-warn">Pour retirer quelqu'un : « Modifier les droits » puis décoche « Accès actif ». Son historique est conservé. Ton compte d'administrateur principal, lui, ne peut jamais être retiré.</div>
           <h3 style={{ fontSize: 16 }}>Les droits disponibles</h3>
@@ -154,6 +188,7 @@ export default function Team() {
       )}
 
       {inviting && <Invite zones={zones} isOwner={Boolean(me?.is_owner)} onClose={() => { setInviting(false); loadInvites(); }} />}
+      {reviewing && <ReviewMember p={reviewing} zones={zones} isOwner={Boolean(me?.is_owner)} onClose={() => setReviewing(null)} onDone={() => { setReviewing(null); loadTeam(); }} />}
       {editing && <EditMember p={editing} zones={zones} isOwner={Boolean(me?.is_owner)} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); loadTeam(); }} />}
     </>
   );
@@ -189,7 +224,7 @@ function InvitationsList({ invites, nameOf, onChange, onNew }: { invites: Invita
             {used && <p className="small muted">Utilisée par {nameOf(i.used_by)} le {new Date(i.used_at!).toLocaleDateString('fr-FR')}</p>}
             {!used && !expired && (
               <>
-                <p className="small muted">Expire le {new Date(i.expires_at).toLocaleDateString('fr-FR')}</p>
+                <p className="small muted">Expire à {new Date(i.expires_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} (dans {Math.max(1, Math.ceil((new Date(i.expires_at).getTime() - now.getTime()) / 60000))} min)</p>
                 <div className="row">
                   <button className="btn btn-soft btn-sm" onClick={async () => { try { await navigator.clipboard.writeText(inviteUrl(i.token)); setCopied(i.token); } catch { /* */ } }}><Icon name="copy" size={16} /> {copied === i.token ? 'Copié' : 'Copier le lien'}</button>
                   <a className="btn btn-ok btn-sm" href={`https://wa.me/?text=${encodeURIComponent(`Bienvenue dans l'équipe Yéex Ñàkk ! Crée ton accès ici : ${inviteUrl(i.token)}`)}`} target="_blank" rel="noreferrer"><Icon name="wa" size={16} /> WhatsApp</a>
@@ -270,12 +305,40 @@ function RightsEditor({ role, setRole, perms, setPerms, isOwner }: {
           {PERMS.map((x) => {
             const locked = x.key === 'equipe' && !isOwner;
             const on = perms.includes(x.key);
+            const toggle = (checked: boolean) => {
+              if (x.key === 'tableau_de_bord') {
+                // ouvrir le tableau de bord ne donne aucun bloc : on choisit ensuite case par case
+                setPerms(checked ? [...perms, x.key] : perms.filter((k) => k !== x.key && !ALL_DASH.includes(k as never)));
+              } else setPerms(checked ? [...perms, x.key] : perms.filter((k) => k !== x.key));
+            };
             return (
-              <label key={x.key} className={`right ${on ? 'on' : ''} ${locked ? 'locked' : ''}`}>
-                <input type="checkbox" checked={on} disabled={locked}
-                  onChange={(e) => setPerms(e.target.checked ? [...perms, x.key] : perms.filter((k) => k !== x.key))} />
-                <span><b>{x.label}</b><br /><span className="small muted">{x.help}</span></span>
-              </label>
+              <div key={x.key} className={x.key === 'tableau_de_bord' && on ? 'right-group' : undefined}>
+                <label className={`right ${on ? 'on' : ''} ${locked ? 'locked' : ''}`}>
+                  <input type="checkbox" checked={on} disabled={locked} onChange={(e) => toggle(e.target.checked)} />
+                  <span><b>{x.label}</b><br /><span className="small muted">{x.key === 'tableau_de_bord' ? 'Ouvre la page du tableau de bord. Choisis ensuite, bloc par bloc, ce qu’il peut y voir.' : x.help}</span></span>
+                </label>
+                {x.key === 'tableau_de_bord' && on && (
+                  <div className="subrights" role="group" aria-label="Blocs visibles du tableau de bord">
+                    <div className="row" style={{ justifyContent: 'space-between' }}>
+                      <span className="small"><b>Ce qu'il voit dans le tableau de bord</b></span>
+                      <span className="row" style={{ gap: 6 }}>
+                        <button type="button" className="btn btn-soft btn-sm" onClick={() => setPerms([...new Set([...perms, ...ALL_DASH])])}>Tout</button>
+                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPerms(perms.filter((k) => !ALL_DASH.includes(k as never)))}>Rien</button>
+                      </span>
+                    </div>
+                    {DASH_BLOCKS.map((b) => {
+                      const bOn = perms.includes(b.key);
+                      return (
+                        <label key={b.key} className={`right sub ${bOn ? 'on' : ''}`}>
+                          <input type="checkbox" checked={bOn} onChange={(e) => setPerms(e.target.checked ? [...perms, b.key] : perms.filter((k) => k !== b.key))} />
+                          <span><b>{b.label}</b>{b.money && <span className="money-tag">Argent</span>}<br /><span className="small muted">{b.help}</span></span>
+                        </label>
+                      );
+                    })}
+                    {!DASH_BLOCKS.some((b) => perms.includes(b.key)) && <span className="small" style={{ color: 'var(--ko)' }}>Aucun bloc coché : la page sera vide.</span>}
+                  </div>
+                )}
+              </div>
             );
           })}
         </div>
@@ -315,7 +378,7 @@ function Invite({ zones, isOwner, onClose }: { zones: Zone[]; isOwner: boolean; 
         </>
       ) : (
         <>
-          <p>Envoie ce lien à <b>{name || 'la personne'}</b>. Il est valable 7 jours et ne sert qu'une fois.</p>
+          <p>Envoie ce lien à <b>{name || 'la personne'}</b>. Il est valable <b>15 minutes</b> et ne sert qu'une fois. Une fois son compte créé, tu devras encore <b>valider son accès</b> dans « Membres ».</p>
           <div className="link-copy">
             <input className="input" readOnly value={link} onFocus={(e) => e.target.select()} />
             <button className="btn btn-primary btn-sm" onClick={async () => { try { await navigator.clipboard.writeText(link); setCopied(true); } catch { /* sélection manuelle */ } }}>{copied ? 'Copié' : 'Copier'}</button>
@@ -348,6 +411,44 @@ function EditMember({ p, zones, isOwner, onClose, onSaved }: { p: Profile; zones
       {err && <div className="alert alert-ko">{err}</div>}
       <button className="btn btn-primary btn-block" onClick={save}>Enregistrer</button>
       <button className="btn btn-ghost btn-block" onClick={onClose}>Annuler</button>
+    </Modal>
+  );
+}
+
+function ReviewMember({ p, zones, isOwner, onClose, onDone }: { p: Profile; zones: Zone[]; isOwner: boolean; onClose: () => void; onDone: () => void }) {
+  const [role, setRole] = useState<Role>(p.role);
+  const [perms, setPerms] = useState<Perm[]>(p.permissions as Perm[]);
+  const [zoneIds, setZoneIds] = useState<string[]>(p.zone_ids);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  async function decide(approve: boolean) {
+    setErr(null);
+    if (approve && perms.length === 0) { setErr('Coche au moins un droit avant de valider.'); return; }
+    setBusy(true);
+    if (approve) {
+      const { error: e1 } = await supabase.from('profiles').update({ role, zone_ids: perms.includes('livraison') ? zoneIds : [] }).eq('id', p.id);
+      if (e1) { setBusy(false); setErr(errorMessage(e1)); return; }
+    }
+    const { error } = await supabase.rpc('review_member', { p_member: p.id, p_approve: approve, p_permissions: approve ? perms : null });
+    setBusy(false);
+    if (error) setErr(errorMessage(error)); else onDone();
+  }
+  return (
+    <Modal label="Valider un accès" onClose={() => !busy && onClose()} wide>
+      <h2>Valider l'accès de {p.full_name}</h2>
+      <div className="sum">
+        <div><span>Nom saisi</span><b>{p.full_name}</b></div>
+        <div><span>Invitation créée pour</span><b>{p.invited_as || '—'}</b></div>
+        <div><span>Téléphone</span><b>{p.phone ? fmtPhone(p.phone) : '—'}</b></div>
+        <div><span>Compte créé</span><b>{new Date(p.created_at).toLocaleString('fr-FR')}</b></div>
+      </div>
+      <p className="small muted">Si tu as un doute, appelle la personne avant de valider. Tu peux ajuster ses droits ci-dessous.</p>
+      <RightsEditor role={role} setRole={setRole} perms={perms} setPerms={setPerms} isOwner={isOwner} />
+      {perms.includes('livraison') && <div className="field"><span>Zones de livraison</span><ZonePicker zones={zones} value={zoneIds} onChange={setZoneIds} /></div>}
+      {err && <div className="alert alert-ko">{err}</div>}
+      <button className="btn btn-ok btn-block" disabled={busy} onClick={() => decide(true)}><Icon name="check" /> Valider l'accès</button>
+      <button className="btn btn-ko btn-block" disabled={busy} onClick={() => decide(false)}>Refuser cette personne</button>
+      <button className="btn btn-ghost btn-block" disabled={busy} onClick={onClose}>Décider plus tard</button>
     </Modal>
   );
 }

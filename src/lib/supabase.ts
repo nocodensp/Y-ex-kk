@@ -44,6 +44,8 @@ export interface Order {
 export interface Profile {
   id: string; full_name: string; phone: string | null; role: Role; zone_ids: string[]; active: boolean;
   is_owner: boolean; permissions: string[];
+  /** null = compte créé avec un lien d'invitation, en attente de validation */
+  approved_at: string | null; invited_as: string; created_at: string;
 }
 
 /** Messages d'erreur lisibles pour les codes levés par les fonctions SQL. */
@@ -72,6 +74,8 @@ const ERRORS: Record<string, string> = {
   ECART_CAISSE_JUSTIFICATION: 'Indique une explication pour la différence de caisse.',
   CAISSE_DEJA_VERSEE: 'Cette remise a déjà été enregistrée. Actualise la page.',
   MONTANT_CAISSE_INVALIDE: 'Le montant remis est invalide.',
+  DEJA_VALIDE: 'Ce membre a déjà été validé.',
+  MEMBRE_INTROUVABLE: 'Membre introuvable.',
   RESERVATIONS_COMPLETES: 'Toutes les réservations pour ce produit sont déjà prises.',
   RESERVE_PROPRIETAIRE: "Seul l'administrateur principal peut donner le droit de gérer l'équipe.",
 };

@@ -40,7 +40,7 @@ const fcfa = (n: number) => `${new Intl.NumberFormat('fr-FR').format(n).replace(
 interface Profile { id: string; is_owner: boolean; permissions: string[]; active: boolean }
 
 async function recipients(filter: (p: Profile) => boolean): Promise<string[]> {
-  const { data } = await sb.from('profiles').select('id,is_owner,permissions,active').eq('active', true);
+  const { data } = await sb.from('profiles').select('id,is_owner,permissions,active,approved_at').eq('active', true).not('approved_at', 'is', null);
   return ((data ?? []) as Profile[]).filter(filter).map((p) => p.id);
 }
 const hasPerm = (p: Profile, perm: string) => p.is_owner || p.permissions.includes(perm);
@@ -85,7 +85,21 @@ Deno.serve(async (req) => {
     if (!expected || req.headers.get('x-notify-secret') !== expected) {
       return json({ error: 'unauthorized' }, 401);
     }
-    const { order_id } = await req.json();
+    const { order_id, member_id } = await req.json();
+    if (member_id) {
+      // quelqu'un vient de créer son compte avec un lien d'invitation : il attend une validation
+      const { data: m } = await sb.from('profiles').select('id, full_name, invited_as, approved_at, active').eq('id', member_id).maybeSingle();
+      if (!m || m.approved_at || !m.active) return json({ ok: true, skipped: 'rien à valider' });
+      const { error: dupM } = await sb.from('push_log').insert({ key: `membre:${m.id}:${Date.now() - (Date.now() % 600000)}` });
+      if (dupM) return json({ ok: true, skipped: 'déjà envoyé' });
+      const ids = await recipients((p) => hasPerm(p, 'equipe'));
+      const sent = await send(ids, {
+        title: 'Nouvelle demande d’accès à valider',
+        body: `${m.full_name}${m.invited_as && m.invited_as !== m.full_name ? ` (invité comme « ${m.invited_as} »)` : ''} attend ta validation`,
+        url: '/admin/equipe', tag: `m-${m.id}`,
+      });
+      return json({ ok: true, sent });
+    }
     if (!order_id) return json({ error: 'order_id manquant' }, 400);
     const { data: o } = await sb.from('orders').select('*').eq('id', order_id).maybeSingle();
     if (!o) return json({ ok: true, skipped: 'introuvable' });

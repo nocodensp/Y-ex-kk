@@ -4,6 +4,8 @@ import { supabase, type Order, type Product, type Profile } from '../../lib/supa
 import { useOrders } from '../../lib/useOrders';
 import { fcfa, SOURCE_LABEL, startOfToday } from '../../lib/format';
 import { Spinner } from '../../components/ui';
+import { useAuth } from '../../lib/auth';
+import { can, type DashPerm } from '../../lib/perms';
 import { EMPTY_STORE_ANALYTICS, loadStoreAnalytics, type StoreAnalytics } from '../../lib/storeAnalytics';
 
 const localDayKey = (date: Date) => `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
@@ -32,11 +34,16 @@ export default function Dashboard() {
   const [audience, setAudience] = useState<StoreAnalytics>(EMPTY_STORE_ANALYTICS);
   const [audienceError, setAudienceError] = useState(false);
   const [audienceLoading, setAudienceLoading] = useState(true);
+  const { profile } = useAuth();
+  /** chaque bloc n'apparaît que si la personne a la case correspondante */
+  const show = (k: DashPerm) => can(profile, k);
+  const canAudience = show('tb_audience');
   useEffect(() => {
     supabase.from('products').select('*').eq('active', true).then(({ data }) => setProducts((data ?? []) as Product[]));
     supabase.from('profiles').select('*').then(({ data }) => setDrivers((data ?? []) as Profile[]));
   }, []);
   useEffect(() => {
+    if (!canAudience) return;
     let active = true;
     const refresh = async () => {
       try {
@@ -53,7 +60,7 @@ export default function Dashboard() {
     const timer = window.setInterval(refresh, 60_000);
     document.addEventListener('visibilitychange', onVisible);
     return () => { active = false; window.clearInterval(timer); document.removeEventListener('visibilitychange', onVisible); };
-  }, []);
+  }, [canAudience]);
 
   const deliveredToday = useMemo(() => weekDelivered.orders.filter((o) => o.delivered_at && o.delivered_at >= today), [weekDelivered.orders, today]);
 
@@ -137,18 +144,21 @@ export default function Dashboard() {
     <>
       <div className="page-head">
         <div><h1>Aujourd'hui</h1><p className="muted small">Mis à jour en direct.</p></div>
-        <Link className="btn btn-buy btn-sm" to="/admin/produits">+ Nouveau produit</Link>
+        {can(profile, 'produits') && <Link className="btn btn-buy btn-sm" to="/admin/produits">+ Nouveau produit</Link>}
       </div>
-      <div className="kpis">
+      {!DASH_ANY(show) && <div className="card empty"><b>Aucun bloc à afficher</b><p className="muted small">L'administrateur ne t'a pas encore donné accès aux informations du tableau de bord.</p></div>}
+      {(show('tb_activite') || show('tb_argent')) && <div className="kpis">
+        {show('tb_activite') && <>
         <div className="kpi"><span className="l">Commandes reçues</span><span className="v">{s.received}</span><span className="s">{s.cancelled} annulée{s.cancelled > 1 ? 's' : ''}</span></div>
         <div className="kpi"><span className="l">À appeler</span><span className="v" style={{ color: s.toCall ? 'var(--braise)' : undefined }}>{s.toCall}</span><span className="s"><Link to="/appels">Ouvrir les appels</Link></span></div>
         <div className="kpi"><span className="l">En livraison</span><span className="v">{s.inDelivery}</span><span className="s">{s.unassigned ? <span style={{ color: 'var(--ko)' }}>{s.unassigned} sans livreur</span> : 'tous attribués'}</span></div>
         <div className="kpi"><span className="l">Livrées et payées</span><span className="v">{s.deliveredCount}</span><span className="s">aujourd'hui</span></div>
-        <div className="kpi"><span className="l">Encaissé</span><span className="v" style={{ fontSize: 22 }}>{fcfa(s.revenue)}</span><span className="s">chez les livreurs</span></div>
-        <div className="kpi"><span className="l">Taux de confirmation</span><span className="v">{s.confirmRate === null ? '—' : `${s.confirmRate} %`}</span><span className="s">des commandes traitées</span></div>
-      </div>
+        </>}
+        {show('tb_argent') && <div className="kpi"><span className="l">Encaissé</span><span className="v" style={{ fontSize: 22 }}>{fcfa(s.revenue)}</span><span className="s">chez les livreurs</span></div>}
+        {show('tb_activite') && <div className="kpi"><span className="l">Taux de confirmation</span><span className="v">{s.confirmRate === null ? '—' : `${s.confirmRate} %`}</span><span className="s">des commandes traitées</span></div>}
+      </div>}
 
-      <section className="dashboard-insights">
+      {show('tb_ventes') && <section className="dashboard-insights">
         <div className="dashboard-insights-head">
           <div><h2>Ventes de la semaine</h2><p className="muted small">Du lundi jusqu’à aujourd’hui · calculé sur les livraisons terminées</p></div>
           <Link className="small" to="/admin/commandes">Voir les commandes</Link>
@@ -191,9 +201,9 @@ export default function Dashboard() {
           <div><span>Livrées</span><b>{sales.completed}</b></div>
           <div><span>Annulées</span><b>{sales.cancelled}</b></div>
         </div>
-      </section>
+      </section>}
 
-      <section className="dashboard-insights audience-insights">
+      {canAudience && <section className="dashboard-insights audience-insights">
         <div className="dashboard-insights-head">
           <div><h2>Audience de la boutique</h2><p className="muted small">Pages consultées et intérêt pour les produits · données anonymes</p></div>
           <span className="audience-updated">Actualisation automatique · 1 min</span>
@@ -230,10 +240,10 @@ export default function Dashboard() {
             <p className="audience-footnote">Une session est comptée une fois par journée et par page ou produit. Elle représente une visite sur un navigateur, pas une personne identifiée.</p>
           </div>
         </div>
-      </section>
+      </section>}
 
       <div className="grid2">
-        <div className="card stack">
+        {show('tb_argent') && <div className="card stack">
           <h2 style={{ fontSize: 17 }}>Argent à récupérer</h2>
           {cashByDriver.length === 0 ? <p className="muted small">Aucune livraison encaissée aujourd'hui.</p> : cashByDriver.map(({ d, total, n, returned }) => (
             <div key={d.id} className="row" style={{ justifyContent: 'space-between' }}>
@@ -241,14 +251,14 @@ export default function Dashboard() {
               <b className="tab">{fcfa(total)}</b>
             </div>
           ))}
-        </div>
-        <div className="card stack">
+        </div>}
+        {show('tb_paiements') && <div className="card stack">
           <div className="row" style={{ justifyContent: 'space-between' }}><h2 style={{ fontSize: 17 }}>À verser aux livreurs</h2><Link className="small" to="/admin/paiements">Détail et règlements</Link></div>
           {feesByDriver.length === 0 ? <p className="muted small">Aucun frais de livraison en attente aujourd'hui.</p> : feesByDriver.map(({ d, total, n }) => (
             <div key={d.id} className="row" style={{ justifyContent: 'space-between' }}><span>{d.full_name} <span className="muted small">({n} non réglée{n > 1 ? 's' : ''})</span></span><b className="tab">{fcfa(total)}</b></div>
           ))}
-        </div>
-        <div className="card stack">
+        </div>}
+        {show('tb_sources') && <div className="card stack">
           <h2 style={{ fontSize: 17 }}>D'où viennent les commandes</h2>
           {s.bySource.length === 0 ? <p className="muted small">Pas encore de commande aujourd'hui.</p> : s.bySource.map(([src, n]) => (
             <div key={src} className="stack" style={{ gap: 4 }}>
@@ -256,16 +266,19 @@ export default function Dashboard() {
               <div className="rail" style={{ background: 'var(--lavande)' }}><i style={{ width: `${(n / s.received) * 100}%`, background: 'var(--violet)' }} /></div>
             </div>
           ))}
-        </div>
-        <div className="card stack">
+        </div>}
+        {show('tb_stock') && <div className="card stack">
           <h2 style={{ fontSize: 17 }}>Stock bas</h2>
           {lowStock.length === 0 ? <p className="muted small">Tous les produits ont du stock.</p> : lowStock.map((p) => (
             <div key={p.id} className="row small" style={{ justifyContent: 'space-between' }}>
               <span>{p.name}</span><b style={{ color: 'var(--ko)' }}>{Math.max(0, p.stock - p.reserved)} dispo</b>
             </div>
           ))}
-        </div>
+        </div>}
       </div>
     </>
   );
 }
+
+const DASH_ANY = (show: (k: DashPerm) => boolean) =>
+  (['tb_activite', 'tb_argent', 'tb_ventes', 'tb_audience', 'tb_paiements', 'tb_sources', 'tb_stock'] as DashPerm[]).some(show);

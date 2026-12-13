@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Navigate, NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../../lib/auth';
-import { can, homeFor, PERMS, ROLE_LABEL, type Perm } from '../../lib/perms';
+import { can, homeFor, isPending, PERMS, ROLE_LABEL, type Perm } from '../../lib/perms';
 import { enablePush, pushState, type PushState } from '../../lib/push';
 import { errorMessage } from '../../lib/supabase';
 import { Icon } from '../../components/ui';
@@ -26,6 +26,7 @@ export function StaffLayout({ need, children }: { need: Perm; children: ReactNod
 
   if (loading) return <div className="empty">Chargement…</div>;
   if (!session) return <Navigate to="/connexion" state={{ from: loc.pathname }} replace />;
+  if (profile && isPending(profile)) return <Navigate to="/en-attente" replace />;
   if (!profile || !profile.active) return <Navigate to="/connexion" replace />;
   if (!can(profile, need)) return <Navigate to={homeFor(profile)} replace />;
 

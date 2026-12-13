@@ -61,6 +61,7 @@ export default function Join() {
             <>
               <h1 style={{ fontSize: 22, fontStyle: 'italic', fontWeight: 800 }}>Bienvenue dans l'équipe</h1>
               <p className="small muted">Tu rejoins Yéex Ñàkk en tant que <b>{ROLE[info.role]}</b>.</p>
+              <p className="small muted">Une fois ton compte créé, l'administrateur devra <b>valider ton accès</b> avant que tu puisses commencer.</p>
               <label className="field"><span>Prénom et nom</span>
                 <input className="input" value={name} onChange={(e) => setName(e.target.value)} required autoComplete="name" />
               </label>
