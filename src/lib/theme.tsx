@@ -34,9 +34,9 @@ export function ThemeSwitch() {
   }, [open]);
   return (
     <div className="theme-menu" ref={ref}>
-      <button type="button" className="theme-btn" aria-haspopup="true" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" className="theme-btn" aria-label="Thème" aria-haspopup="true" aria-expanded={open} onClick={() => setOpen(!open)}>
         <span className={`theme-dot t-${theme}`} aria-hidden="true" />
-        <span>Thème</span>
+        <span className="theme-label">Thème</span>
         <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /></svg>
       </button>
       {open && (

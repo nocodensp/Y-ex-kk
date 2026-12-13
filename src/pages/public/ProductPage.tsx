@@ -160,11 +160,11 @@ export default function ProductPage() {
   }
 
   if (state === 'loading') return <PublicLayout><div className="wrap empty">Chargement…</div></PublicLayout>;
-  if (state === 'offline') return <PublicLayout><div className="wrap empty" style={{ minHeight: '50vh' }}><b>Ce produit n’est pas encore disponible hors connexion</b><p>Ouvre cette page une fois avec une connexion internet pour enregistrer ses informations sur cet appareil.</p><Link className="btn btn-primary" to="/">Retour à la boutique</Link></div></PublicLayout>;
+  if (state === 'offline') return <PublicLayout><div className="wrap empty" style={{ minHeight: 'calc(50vh / var(--z, 1))' }}><b>Ce produit n’est pas encore disponible hors connexion</b><p>Ouvre cette page une fois avec une connexion internet pour enregistrer ses informations sur cet appareil.</p><Link className="btn btn-primary" to="/">Retour à la boutique</Link></div></PublicLayout>;
   if (state === 'missing' || !product) {
     return (
       <PublicLayout>
-        <div className="wrap empty" style={{ minHeight: '50vh' }}>
+        <div className="wrap empty" style={{ minHeight: 'calc(50vh / var(--z, 1))' }}>
           <b>Ce produit n'est plus disponible</b>
           <p>Il a peut-être déjà été vendu. Yéex ñàkk !</p>
           <Link className="btn btn-primary" to="/">Voir les offres du moment</Link>

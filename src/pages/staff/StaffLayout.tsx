@@ -6,6 +6,7 @@ import { enablePush, pushState, type PushState } from '../../lib/push';
 import { errorMessage } from '../../lib/supabase';
 import { Icon } from '../../components/ui';
 import { ThemeSwitch } from '../../lib/theme';
+import { StaffBell } from '../../components/StaffBell';
 
 /** Protège une page de l'équipe selon les droits, et n'affiche dans le menu que ce que la personne peut ouvrir. */
 export function StaffLayout({ need, children }: { need: Perm; children: ReactNode }) {
@@ -58,6 +59,7 @@ export function StaffLayout({ need, children }: { need: Perm; children: ReactNod
         <div className="wrap">
           <img src="/logo-blanc.svg" alt="Yéex Ñàkk" />
           <div className="who"><b>{profile.full_name || 'Équipe'}</b>{profile.is_owner ? 'Administrateur principal' : ROLE_LABEL[profile.role]}</div>
+          <StaffBell userId={profile.id} />
           <ThemeSwitch />
           <button className="icon-btn" style={{ background: 'rgba(255,255,255,.12)', color: '#fff' }} onClick={signOut} aria-label="Se déconnecter">
             <Icon name="logout" />

@@ -82,8 +82,10 @@ export function Modal({ children, onClose, label, wide = false }: { children: Re
     const updateViewport = () => {
       const overlay = overlayRef.current;
       if (!overlay) return;
-      overlay.style.setProperty('--modal-visible-height', `${viewport?.height ?? window.innerHeight}px`);
-      overlay.style.setProperty('--modal-visible-top', `${viewport?.offsetTop ?? 0}px`);
+      // sur grand écran la page est agrandie (zoom) : on ramène la mesure de l'écran à l'échelle de la page
+      const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+      overlay.style.setProperty('--modal-visible-height', `${(viewport?.height ?? window.innerHeight) / z}px`);
+      overlay.style.setProperty('--modal-visible-top', `${(viewport?.offsetTop ?? 0) / z}px`);
     };
     updateViewport();
     window.addEventListener('resize', updateViewport);

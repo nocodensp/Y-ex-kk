@@ -47,6 +47,11 @@ const hasPerm = (p: Profile, perm: string) => p.is_owner || p.permissions.includ
 
 async function send(userIds: string[], payload: Record<string, unknown>) {
   if (userIds.length === 0) return 0;
+  // gardé dans le centre de notifications (icône cloche), même si le téléphone ne la reçoit pas
+  const { error: logErr } = await sb.from('staff_notifications').insert([...new Set(userIds)].map((user_id) => ({
+    user_id, title: String(payload.title ?? 'Yéex Ñàkk'), body: String(payload.body ?? ''), url: String(payload.url ?? '/'),
+  })));
+  if (logErr) console.error('historique', logErr.message);
   const { data: subs } = await sb.from('push_subscriptions').select('*').in('user_id', userIds);
   if (!subs?.length) return 0;
   const appServer = await webpush.ApplicationServer.new({ contactInformation: CONTACT, vapidKeys: await vapidKeys() });
