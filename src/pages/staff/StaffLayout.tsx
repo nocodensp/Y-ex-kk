@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../../lib/auth';
-import { can, homeFor, isPending, PERMS, ROLE_LABEL, type Perm } from '../../lib/perms';
+import { can, homeFor, isPending, NAV_GROUPS, NAV_LINKS, ROLE_LABEL, type NavGroupKey, type Perm } from '../../lib/perms';
 import { enablePush, pushState, type PushState } from '../../lib/push';
 import { errorMessage } from '../../lib/supabase';
 import { Icon } from '../../components/ui';
@@ -13,12 +13,6 @@ export function StaffLayout({ need, children }: { need: Perm; children: ReactNod
   const { session, profile, loading, signOut } = useAuth();
   const loc = useLocation();
   const [push, setPush] = useState<PushState | null>(null);
-  // sur téléphone, l'onglet de la page ouverte reste visible dans le menu
-  useEffect(() => {
-    const a = document.querySelector<HTMLElement>('.nav a.active');
-    const nav = a?.closest<HTMLElement>('.nav');
-    if (a && nav) nav.scrollTo({ left: a.offsetLeft - (nav.clientWidth - a.clientWidth) / 2 });
-  }, [loc.pathname, profile]);
   const [pushErr, setPushErr] = useState<string | null>(null);
   const [pushEnabledFeedback, setPushEnabledFeedback] = useState(false);
   const [hideBanner, setHideBanner] = useState(() => { try { return localStorage.getItem('yn-hide-notif') === '1'; } catch { return false; } });
@@ -51,8 +45,7 @@ export function StaffLayout({ need, children }: { need: Perm; children: ReactNod
   }
   const hide = () => { setHideBanner(true); try { localStorage.setItem('yn-hide-notif', '1'); } catch { /* */ } };
 
-  const links = PERMS.filter((p) => can(profile, p.key));
-  if (can(profile, 'commandes')) links.push({ key: 'commandes', label: 'Règlements livreurs', help: 'Suit les frais de livraison dus aux livreurs et les versements effectués.', path: '/admin/paiements', nav: 'Paiements' });
+  const links = NAV_LINKS.filter((l) => can(profile, l.perm));
   return (
     <div className="app">
       <header className="topbar">
@@ -71,11 +64,7 @@ export function StaffLayout({ need, children }: { need: Perm; children: ReactNod
           <StaffMenu name={profile.full_name || 'Équipe'} role={profile.is_owner ? 'Administrateur principal' : ROLE_LABEL[profile.role]} onSignOut={signOut} />
         </div>
         {/* le menu fait partie de la barre du haut : il reste visible quand on fait défiler la page */}
-        {links.length > 1 && (
-          <nav className="nav"><div className="wrap">
-            {links.map((l) => <NavLink key={l.path} to={l.path} end>{l.nav}</NavLink>)}
-          </div></nav>
-        )}
+        {links.length > 1 && <GroupNav links={links} />}
       </header>
       {push === 'off' && (
         <div className="banner banner-cta" role="status">
@@ -103,6 +92,7 @@ export function StaffLayout({ need, children }: { need: Perm; children: ReactNod
       )}
       {pushErr && <div className="banner">{pushErr}</div>}
       <main className="wrap page" style={{ flex: 1 }}>{children}</main>
+      {links.length > 1 && <BottomNav links={links} />}
     </div>
   );
 }
@@ -148,5 +138,94 @@ function StaffMenu({ name, role, onSignOut }: { name: string; role: string; onSi
         </div>
       )}
     </div>
+  );
+}
+
+type NavLinkItem = (typeof NAV_LINKS)[number];
+const groupsOf = (links: NavLinkItem[]) => NAV_GROUPS
+  .map((g) => ({ ...g, links: links.filter((l) => l.group === g.key) }))
+  .filter((g) => g.links.length > 0);
+const isActive = (path: string, current: string) => path === current || (path !== '/admin' && current.startsWith(path + '/'));
+
+/** Ordinateur : un onglet par groupe ; un groupe de plusieurs pages s'ouvre en menu déroulant. */
+function GroupNav({ links }: { links: NavLinkItem[] }) {
+  const loc = useLocation();
+  const [open, setOpen] = useState<NavGroupKey | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { setOpen(null); }, [loc.pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => { if (!ref.current?.contains(e.target as Node)) setOpen(null); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(null); };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', esc); };
+  }, [open]);
+  return (
+    <nav className="nav gnav" aria-label="Menu principal"><div className="wrap" ref={ref}>
+      {groupsOf(links).map((g) => {
+        const here = g.links.some((l) => isActive(l.path, loc.pathname));
+        if (g.links.length === 1) return <NavLink key={g.key} to={g.links[0].path} end className={here ? 'active' : ''}>{g.links[0].label}</NavLink>;
+        return (
+          <div key={g.key} className="gnav-group">
+            <button type="button" className={`gnav-btn ${here ? 'active' : ''}`} aria-haspopup="true" aria-expanded={open === g.key}
+              onClick={() => setOpen(open === g.key ? null : g.key)}>
+              {g.label}<Icon name="down" size={14} />
+            </button>
+            {open === g.key && (
+              <div className="gnav-pop" role="menu" aria-label={g.label}>
+                {g.links.map((l) => (
+                  <Link key={l.path} role="menuitem" to={l.path} className={`gnav-item ${isActive(l.path, loc.pathname) ? 'on' : ''}`}>
+                    <b>{l.label}</b><small>{l.help}</small>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div></nav>
+  );
+}
+
+/** Téléphone : barre fixe en bas avec les groupes ; un groupe de plusieurs pages ouvre un panneau. */
+function BottomNav({ links }: { links: NavLinkItem[] }) {
+  const loc = useLocation();
+  const [sheet, setSheet] = useState<NavGroupKey | null>(null);
+  useEffect(() => { setSheet(null); }, [loc.pathname]);
+  useEffect(() => {
+    if (!sheet) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setSheet(null); };
+    document.addEventListener('keydown', esc);
+    return () => document.removeEventListener('keydown', esc);
+  }, [sheet]);
+  const groups = groupsOf(links);
+  const current = groups.find((g) => g.key === sheet);
+  return (
+    <>
+      <nav className="bnav" aria-label="Menu principal">
+        {groups.map((g) => {
+          const here = g.links.some((l) => isActive(l.path, loc.pathname));
+          const label = g.label;
+          return g.links.length === 1
+            ? <Link key={g.key} to={g.links[0].path} className={`bnav-btn ${here ? 'on' : ''}`}><Icon name={g.icon} size={22} /><span>{label}</span></Link>
+            : <button key={g.key} type="button" className={`bnav-btn ${here || sheet === g.key ? 'on' : ''}`} aria-expanded={sheet === g.key}
+                onClick={() => setSheet(sheet === g.key ? null : g.key)}><Icon name={g.icon} size={22} /><span>{label}</span></button>;
+        })}
+      </nav>
+      {current && (
+        <div className="bsheet-overlay" onClick={() => setSheet(null)}>
+          <div className="bsheet" role="dialog" aria-label={current.label} onClick={(e) => e.stopPropagation()}>
+            <div className="bsheet-grip" aria-hidden="true" />
+            <h2 className="bsheet-title"><Icon name={current.icon} /> {current.label}</h2>
+            {current.links.map((l) => (
+              <Link key={l.path} to={l.path} className={`bsheet-item ${isActive(l.path, loc.pathname) ? 'on' : ''}`}>
+                <span><b>{l.label}</b><small>{l.help}</small></span><Icon name="chevron" size={18} />
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+    </>
   );
 }

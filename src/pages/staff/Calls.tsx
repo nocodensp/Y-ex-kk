@@ -112,15 +112,22 @@ function Confirmed() {
 
 function History({ phone }: { phone: string }) {
   const [h, setH] = useState<{ total: number; livrees: number; annulees: number; echecs: number } | null>(null);
-  useEffect(() => { supabase.rpc('customer_history', { p_phone: phone }).then(({ data }) => setH(data)); }, [phone]);
-  if (!h || h.total <= 1) return <div className="hist"><span>Nouveau client</span></div>;
+  const [flag, setFlag] = useState<{ level: 'surveiller' | 'bloque'; note: string } | null>(null);
+  useEffect(() => {
+    supabase.rpc('customer_history', { p_phone: phone }).then(({ data }) => setH(data));
+    supabase.rpc('client_historique', { p_phone: phone }).then(({ data }) => setFlag((data as { flag?: { level: 'surveiller' | 'bloque'; note: string } } | null)?.flag ?? null));
+  }, [phone]);
+  const alertBox = flag
+    ? <div className={`alert ${flag.level === 'bloque' ? 'alert-ko' : 'alert-warn'}`}><b>{flag.level === 'bloque' ? 'Client signalé : ne plus livrer.' : 'Client à surveiller.'}</b>{flag.note ? ` ${flag.note}` : ''}</div>
+    : h && h.echecs >= 2 ? <div className="alert alert-warn"><b>Attention :</b> ce client a déjà refusé {h.echecs} colis. Confirme bien l’adresse et l’heure, ou demande un acompte.</div> : null;
+  if (!h || h.total <= 1) return <>{alertBox}<div className="hist"><span>Nouveau client</span></div></>;
   return (
-    <div className="hist">
+    <>{alertBox}<div className="hist">
       <span>{h.total} commandes</span>
       {h.livrees > 0 && <span className="good">{h.livrees} livrée{h.livrees > 1 ? 's' : ''}</span>}
       {h.echecs > 0 && <span className="bad">{h.echecs} échec{h.echecs > 1 ? 's' : ''} à la livraison</span>}
       {h.annulees > 0 && <span className="bad">{h.annulees} annulée{h.annulees > 1 ? 's' : ''}</span>}
-    </div>
+    </div></>
   );
 }
 

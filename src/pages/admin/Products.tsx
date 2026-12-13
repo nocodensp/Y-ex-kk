@@ -9,6 +9,7 @@ import { Empty, Icon, Modal, Spinner } from '../../components/ui';
 import { compress } from '../../lib/image';
 import Banners from './Banners';
 import { useLiveRefresh } from '../../lib/useLiveRefresh';
+import { KitPub } from '../../components/KitPub';
 
 const SOURCES = [{ k: 'fb', l: 'Facebook' }, { k: 'ig', l: 'Instagram' }, { k: 'wa', l: 'WhatsApp' }, { k: 'tt', l: 'TikTok' }];
 
@@ -16,6 +17,7 @@ export default function Products() {
   const [list, setList] = useState<Product[] | null>(null);
   const [edit, setEdit] = useState<Product | 'new' | null>(null);
   const [share, setShare] = useState<Product | null>(null);
+  const [kit, setKit] = useState<Product | null>(null);
   const [shopShare, setShopShare] = useState(false);
   const [excelBusy, setExcelBusy] = useState(false);
   const [excelFeedback, setExcelFeedback] = useState<{ ok: boolean; text: string } | null>(null);
@@ -105,6 +107,7 @@ export default function Products() {
                       : avail <= 0 ? <span className="pill st-echec">Épuisé</span> : <span className="pill st-livree">En ligne</span>}</td>
                     <td className="acts"><div className="row" style={{ flexWrap: 'nowrap' }}>
                       <button className="btn btn-soft btn-sm" onClick={() => setShare(p)}><Icon name="copy" size={16} /> Lien</button>
+                      <button className="btn btn-soft btn-sm" onClick={() => setKit(p)}><Icon name="spark" size={16} /> Kit pub</button>
                       <button className="btn btn-ghost btn-sm" onClick={() => setEdit(p)}>Modifier</button>
                     </div></td>
                   </tr>
@@ -117,6 +120,7 @@ export default function Products() {
       </>}
       {edit && <Editor product={edit === 'new' ? null : edit} others={(list ?? []).filter((o) => edit === 'new' || o.id !== edit.id).map((o) => o.description)} categories={[...new Set((list ?? []).map((p) => p.category))].sort()}
         onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load(); }} />}
+      {kit && <KitPub p={kit} onClose={() => setKit(null)} />}
       {share && <Share title={`« ${share.name} »`} path={`/p/${share.slug}`} onClose={() => setShare(null)} />}
       {shopShare && <Share title="la boutique" path="/" onClose={() => setShopShare(false)} />}
     </>

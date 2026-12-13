@@ -9,7 +9,7 @@ import { PublicLayout } from './PublicLayout';
 import { arrivalText, offerOf } from '../../lib/price';
 import { productSearchScore } from '../../lib/categories';
 import { isFresh, markFresh, readCachedProducts, readLocal, replaceCachedProducts, TTL, writeLocal } from '../../lib/publicCatalogCache';
-import { trackStoreEvent } from '../../lib/storeAnalytics';
+import { trackStoreEvent, trackStoreSearch } from '../../lib/storeAnalytics';
 
 const leftOf = (p: Product) => p.stock - p.reserved;
 
@@ -89,6 +89,13 @@ export default function Home() {
     .filter((x) => x.score > 0)
     .sort((a, b) => b.score - a.score)
     .map((x) => x.product), [live, cat, q]);
+
+  // recherche comptée (anonyme) une fois que le client a fini de taper
+  useEffect(() => {
+    if (q.trim().length < 3 || !live.length) return;
+    const t = window.setTimeout(() => trackStoreSearch(q, shown.length), 1500);
+    return () => window.clearTimeout(t);
+  }, [q]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // les sections de la vitrine
   const sections = useMemo(() => {

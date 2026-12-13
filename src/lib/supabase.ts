@@ -69,6 +69,20 @@ export interface Profile {
 
 /** Messages d'erreur lisibles pour les codes levés par les fonctions SQL. */
 const ERRORS: Record<string, string> = {
+  IA_SANS_ABONNEMENT: 'L’analyse IA est une option payante : choisis une formule dans Abonnement IA.',
+  IA_CREDITS_EPUISES: 'Tu as utilisé toutes tes analyses du mois : renouvelle ou change de formule dans Abonnement IA.',
+  IA_NON_RELIEE: 'Le service IA n’est pas encore relié : le propriétaire doit coller la clé dans Abonnement IA › Connexion.',
+  IA_PATIENCE: 'Une analyse est déjà en cours : attends qu’elle se termine.',
+  IA_DEMANDE_INVALIDE: 'Demande d’analyse invalide.',
+  IA_FORMULE_INVALIDE: 'Cette formule n’existe plus. Actualise la page.',
+  IA_REFERENCE_MANQUANTE: 'Indique la référence de la transaction reçue par SMS.',
+  IA_PAIEMENT_EN_ATTENTE: 'Tu as déjà un paiement en cours de vérification.',
+  IA_PAIEMENT_TRAITE: 'Ce paiement a déjà été traité. Actualise la page.',
+  IA_CLE_INVALIDE: 'Cette clé n’est pas reconnue : elle doit commencer par sk-ant-.',
+  PAYS_INVALIDE: 'Pays invalide.',
+  ACHAT_INTROUVABLE: 'Commande d’achat introuvable. Actualise la page.',
+  ACHAT_DEJA_RECU: 'Cette commande d’achat a déjà été reçue.',
+  ACHAT_ANNULE: 'Cette commande d’achat est annulée.',
   SEO_PATIENCE: 'Une mise à jour vient d’être lancée : patiente une minute avant d’en relancer une.',
   SEO_CLE_INVALIDE: 'Cette clé n’est pas reconnue. Pour Google, colle tout le contenu du fichier .json ; pour Open PageRank, colle la clé API seule.',
   TELEPHONE_INVALIDE: 'Ce numéro ne semble pas valide. Écris un numéro sénégalais : 77 123 45 67.',

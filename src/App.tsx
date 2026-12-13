@@ -18,6 +18,13 @@ import Team from './pages/admin/Team';
 import Zones from './pages/admin/Zones';
 import DriverPayouts from './pages/admin/DriverPayouts';
 import Seo from './pages/admin/Seo';
+import Tendances from './pages/admin/Tendances';
+import Abonnement from './pages/admin/Abonnement';
+import Fournisseurs from './pages/admin/Fournisseurs';
+import Marges from './pages/admin/Marges';
+import ClientsRisque from './pages/admin/ClientsRisque';
+import Rapport from './pages/admin/Rapport';
+import Rentabilite from './pages/admin/Rentabilite';
 import { useStaffNoindex } from './lib/seo';
 
 function SeoGuard() { useStaffNoindex(); return null; }
@@ -58,6 +65,13 @@ export default function App() {
             <Route path="/admin/equipe" element={<StaffLayout need="equipe"><Team /></StaffLayout>} />
             <Route path="/admin/seo" element={<StaffLayout need="seo"><Seo /></StaffLayout>} />
             <Route path="/admin/zones" element={<StaffLayout need="zones"><Zones /></StaffLayout>} />
+            <Route path="/admin/tendances" element={<StaffLayout need="tendances"><Tendances /></StaffLayout>} />
+            <Route path="/admin/abonnement" element={<StaffLayout need="tendances"><Abonnement /></StaffLayout>} />
+            <Route path="/admin/fournisseurs" element={<StaffLayout need="fournisseurs"><Fournisseurs /></StaffLayout>} />
+            <Route path="/admin/marges" element={<StaffLayout need="fournisseurs"><Marges /></StaffLayout>} />
+            <Route path="/admin/clients" element={<StaffLayout need="commandes"><ClientsRisque /></StaffLayout>} />
+            <Route path="/admin/rapport" element={<StaffLayout need="analyses"><Rapport /></StaffLayout>} />
+            <Route path="/admin/rentabilite" element={<StaffLayout need="analyses"><Rentabilite /></StaffLayout>} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </BrowserRouter>

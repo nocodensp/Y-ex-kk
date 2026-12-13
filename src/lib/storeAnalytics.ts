@@ -30,6 +30,13 @@ export function trackStoreEvent(event: StoreEvent, productSlug: string | null = 
   });
 }
 
+/** Recherche faite dans la boutique (anonyme) : sert à repérer les produits demandés qui manquent. */
+export function trackStoreSearch(query: string, results: number) {
+  const q = query.trim();
+  if (!isConfigured || !navigator.onLine || q.length < 3) return;
+  void supabase.rpc('record_store_search', { p_query: q, p_results: results, p_session_id: getSessionId() });
+}
+
 export interface StoreAnalytics {
   visits_today: number;
   sessions_today: number;
