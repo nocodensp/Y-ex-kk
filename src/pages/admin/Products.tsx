@@ -73,7 +73,7 @@ export default function Products() {
           <button className="btn btn-buy btn-sm" onClick={() => setEdit('new')}><Icon name="plus" /> Nouveau produit</button>
         </div>
       </div>
-      <div className="segmented" role="tablist" style={{ marginBottom: 14, width: 'fit-content' }}>
+      <div className="segmented seo-tabs" role="tablist">
         <button role="tab" aria-selected={view === 'produits'} className={view === 'produits' ? 'on' : ''} onClick={() => setView('produits')}>Produits</button>
         <button role="tab" aria-selected={view === 'annonces'} className={view === 'annonces' ? 'on' : ''} onClick={() => setView('annonces')}>Annonces de la boutique</button>
       </div>

@@ -3,9 +3,24 @@ import { createPortal } from 'react-dom';
 import type { OrderStatus } from '../lib/supabase';
 import { STATUS_LABEL } from '../lib/format';
 
-type IconName = 'bolt' | 'phone' | 'wa' | 'truck' | 'wallet' | 'shield' | 'check' | 'x' | 'pin' | 'msg' | 'back' | 'bell' | 'copy' | 'logout' | 'plus' | 'clock' | 'store' | 'home' | 'cart' | 'box' | 'chart' | 'gear' | 'spark' | 'chevron' | 'down';
+export type IconName = 'search' | 'info' | 'up' | 'users' | 'calendar' | 'tag' | 'download' | 'refresh' | 'external' | 'alert' | 'target' | 'sun' | 'key' | 'edit' | 'trash' | 'bolt' | 'phone' | 'wa' | 'truck' | 'wallet' | 'shield' | 'check' | 'x' | 'pin' | 'msg' | 'back' | 'bell' | 'copy' | 'logout' | 'plus' | 'clock' | 'store' | 'home' | 'cart' | 'box' | 'chart' | 'gear' | 'spark' | 'chevron' | 'down';
 
 const PATHS: Record<IconName, ReactNode> = {
+  search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></>,
+  info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></>,
+  up: <><path d="M3 17l6-6 4 4 8-8" /><path d="M15 7h6v6" /></>,
+  users: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6.5 6.5 0 0 1 3.5 6" /></>,
+  calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></>,
+  tag: <><path d="M3 12V4h8l10 10-8 8z" /><circle cx="7.5" cy="8.5" r="1.5" /></>,
+  download: <><path d="M12 4v11M7 10l5 5 5-5" /><path d="M4 20h16" /></>,
+  refresh: <><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 4v7h-7" /></>,
+  external: <><path d="M14 4h6v6M20 4l-9 9" /><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></>,
+  alert: <><path d="M12 3 2 20h20z" /><path d="M12 10v4M12 17h.01" /></>,
+  target: <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" /></>,
+  sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>,
+  key: <><circle cx="8" cy="15" r="4" /><path d="M11 12l9-9M17 6l3 3M15 8l2 2" /></>,
+  edit: <><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="M13.5 6.5l4 4" /></>,
+  trash: <><path d="M4 7h16M10 11v6M14 11v6" /><path d="M6 7l1 13h10l1-13M9 7V4h6v3" /></>,
   bolt: <path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="currentColor" stroke="none" />,
   phone: <path d="M5 3h3l2 5-2.5 1.5a11 11 0 0 0 7 7L16 14l5 2v3a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2" />,
   wa: <><path d="M3.5 20.5 5 16a8.5 8.5 0 1 1 3 3z" /><path d="M9 9.5c.3 2 2.5 4.2 4.5 4.5l1-1.2 1.8.8c-.2 1-1 1.7-2 1.6-3.2-.4-6-3.2-6.4-6.4-.1-1 .6-1.8 1.6-2l.8 1.8z" /></>,

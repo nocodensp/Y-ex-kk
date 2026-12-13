@@ -86,7 +86,7 @@ export default function Team() {
         <button className="btn btn-buy btn-sm" onClick={() => setInviting(true)}><Icon name="plus" /> Inviter quelqu'un</button>
       </div>
 
-      <div className="segmented" role="tablist">
+      <div className="segmented seo-tabs" role="tablist">
         {TABS.map((t) => (
           <button key={t.k} role="tab" aria-selected={tab === t.k} className={tab === t.k ? 'on' : ''} onClick={() => setTab(t.k)}>
             {t.l}{t.k === 'invitations' && pending.length > 0 && <span className="count">{pending.length}</span>}{t.k === 'membres' && requests.length > 0 && <span className="count">{requests.length}</span>}

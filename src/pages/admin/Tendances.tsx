@@ -2,27 +2,28 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase, errorMessage } from '../../lib/supabase';
 import { useLiveRefresh } from '../../lib/useLiveRefresh';
-import { Icon, Modal, Empty } from '../../components/ui';
+import { Icon, Modal } from '../../components/ui';
 import { RichText } from '../../components/RichText';
+import { ChipList, DangerConfirm, EmptyState, ModalFoot, ModalHead, Note, PageHeader, Panel, SectionTitle, Tabs, type TabItem } from '../../components/kit';
 import {
   COUNTRIES, countryName, currentSeason, daysUntil, metaAds, MONTHS, nextSeason, seasonsFor, tiktokSearch,
   trendsEmbed, trendsExplore, upcomingEvents,
 } from '../../lib/calendrier';
 
 type Tab = 'maintenant' | 'google' | 'pubs' | 'clients' | 'ia';
-const TABS: { key: Tab; label: string }[] = [
-  { key: 'maintenant', label: 'Quoi vendre maintenant' },
-  { key: 'google', label: 'Google en direct' },
-  { key: 'pubs', label: 'Pubs des concurrents' },
-  { key: 'clients', label: 'Ce que cherchent tes clients' },
-  { key: 'ia', label: 'Analyse IA' },
+const TABS: TabItem<Tab>[] = [
+  { key: 'maintenant', label: 'Quoi vendre maintenant', icon: 'calendar' },
+  { key: 'google', label: 'Google en direct', icon: 'up' },
+  { key: 'pubs', label: 'Pubs des concurrents', icon: 'target' },
+  { key: 'clients', label: 'Recherches de tes clients', icon: 'search' },
+  { key: 'ia', label: 'Analyse IA', icon: 'spark' },
 ];
 interface Feed { geo: string; items: { title: string; traffic: string; picture: string; news: { title: string; url: string; source: string }[] }[]; fetched_at: string }
 interface Search { day: string; query: string; results: number; searches: number }
 export interface Analysis { id: string; kind: string; country: string; topic: string; status: 'en_cours' | 'terminee' | 'erreur'; result: string; sources: { title: string; url: string }[]; error: string; created_at: string }
 interface Sub { plan: string | null; credits: number; period_end: string | null }
 
-const fmtDate = (d: Date) => d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'long' });
+const dayMonth = (d: Date) => d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
 const KIND_LABEL: Record<string, string> = { tendances: 'Produits tendance', periode: 'Période ou fête', produit: 'Potentiel d’un produit', pub: 'Idées de publicités' };
 
 export default function Tendances() {
@@ -35,17 +36,15 @@ export default function Tendances() {
 
   return (
     <>
-      <div className="page-head">
-        <div><h1>Tendances</h1><p className="muted small">Ce qui se vend, quand, et pourquoi. Choisis le pays, puis explore.</p></div>
-        <label className="field" style={{ margin: 0, minWidth: 200 }}><span>Pays</span>
-          <select className="input" value={country} onChange={(e) => setCountry(e.target.value)}>
-            {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
-          </select></label>
-      </div>
-      <div className="segmented seo-tabs" role="tablist" style={{ marginBottom: 14, maxWidth: '100%', overflowX: 'auto' }}>
-        {TABS.map((t) => <button key={t.key} role="tab" aria-selected={tab === t.key} className={tab === t.key ? 'on' : ''} onClick={() => setTab(t.key)}>
-          {t.key === 'ia' && <Icon name="spark" size={16} />} {t.label}</button>)}
-      </div>
+      <PageHeader icon="up" title="Tendances" subtitle="Ce qui se vend, quand et pourquoi. Choisis le pays, puis explore."
+        actions={(
+          <label className="select-pill"><Icon name="pin" size={16} /><small>Pays</small>
+            <select value={country} onChange={(e) => setCountry(e.target.value)} aria-label="Pays">
+              {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+            </select>
+          </label>
+        )} />
+      <Tabs label="Rubriques des tendances" items={TABS} value={tab} onChange={setTab} />
       {tab === 'maintenant' && <Maintenant country={country} onIdea={setIdea} onIa={goIa} />}
       {tab === 'google' && <GoogleLive country={country} onIdea={setIdea} />}
       {tab === 'pubs' && <Pubs country={country} />}
@@ -61,81 +60,89 @@ function IdeaPanel({ idea, country, onClose, onIa }: { idea: string; country: st
   const q = idea.split(/[(,]/)[0].trim();
   return (
     <Modal label={idea} onClose={onClose} wide>
-      <h2>{idea}</h2>
-      <p className="muted small">Vérifie la demande au {countryName(country)} avant d’acheter le stock.</p>
+      <ModalHead icon="search" title={idea} subtitle={`Vérifie la demande au ${countryName(country)} avant d’acheter le stock.`} />
       <div className="trend-embed">
         <iframe title={`Intérêt pour ${q} sur Google`} src={trendsEmbed([q], country)} loading="lazy" />
       </div>
-      <div className="idea-links">
-        <a className="btn btn-soft" href={trendsExplore(q, country)} target="_blank" rel="noreferrer">Courbe complète sur Google Trends</a>
-        <a className="btn btn-soft" href={metaAds(q, country)} target="_blank" rel="noreferrer">Qui en fait la pub sur Facebook</a>
-        <a className="btn btn-soft" href={tiktokSearch(`${q} ${countryName(country)}`)} target="_blank" rel="noreferrer">Vidéos TikTok</a>
-        <button className="btn btn-primary" onClick={onIa}><Icon name="spark" size={16} /> Analyse IA de ce produit</button>
+      <div className="link-tiles">
+        <a className="link-tile" href={trendsExplore(q, country)} target="_blank" rel="noreferrer"><Icon name="up" size={18} /> Courbe Google Trends <Icon name="external" size={15} /></a>
+        <a className="link-tile" href={metaAds(q, country)} target="_blank" rel="noreferrer"><Icon name="target" size={18} /> Pubs Facebook <Icon name="external" size={15} /></a>
+        <a className="link-tile" href={tiktokSearch(`${q} ${countryName(country)}`)} target="_blank" rel="noreferrer"><Icon name="bolt" size={18} /> Vidéos TikTok <Icon name="external" size={15} /></a>
       </div>
-      <p className="small muted">Si la courbe Google ne s’affiche pas, Google limite parfois l’affichage : utilise « Courbe complète ».</p>
-      <button className="btn btn-ghost btn-block" onClick={onClose}>Fermer</button>
+      <p className="small muted">Si la courbe ne s’affiche pas, Google limite parfois l’affichage intégré : ouvre « Courbe Google Trends ».</p>
+      <ModalFoot>
+        <button className="btn btn-ghost" onClick={onClose}>Fermer</button>
+        <button className="btn btn-primary" onClick={onIa}><Icon name="spark" size={16} /> Analyse IA de ce produit</button>
+      </ModalFoot>
     </Modal>
   );
 }
 
-function Ideas({ list, onIdea }: { list: string[]; onIdea: (i: string) => void }) {
-  return <div className="idea-chips">{list.map((i) => <button key={i} className="idea-chip" onClick={() => onIdea(i)}>{i}</button>)}</div>;
-}
-
 function Maintenant({ country, onIdea, onIa }: { country: string; onIdea: (i: string) => void; onIa: (kind: string, topic: string) => void }) {
-  const events = useMemo(() => upcomingEvents(country).slice(0, 8), [country]);
+  const events = useMemo(() => upcomingEvents(country).slice(0, 9), [country]);
   const now = currentSeason(country);
   const next = nextSeason(country);
   const urgent = events.filter((e) => daysUntil(e.date) - e.lead <= 7);
   return (
-    <div className="stack">
+    <>
       {urgent.length > 0 && (
-        <div className="alert alert-warn">
+        <Note tone="warn" icon="clock">
           <b>À préparer maintenant :</b> {urgent.map((e) => `${e.name} (dans ${daysUntil(e.date)} j)`).join(' · ')}. C’est le moment de commander ton stock.
-        </div>
+        </Note>
       )}
-      <div className="grid2">
-        <div className="card season-card">
-          <span className="eyebrow">Saison en cours · {countryName(country)}</span>
+      <div className="seasons">
+        <div className="card season season-now">
+          <span className="eyebrow"><Icon name="sun" size={14} /> Saison en cours · {countryName(country)}</span>
           <h2>{now.name}</h2>
-          {now.tip && <p className="small muted">{now.tip}</p>}
-          <Ideas list={now.ideas} onIdea={onIdea} />
+          {now.tip && <p>{now.tip}</p>}
+          <ChipList items={now.ideas} onPick={onIdea} max={8} />
         </div>
-        <div className="card season-card">
-          <span className="eyebrow">Saison suivante · à partir de {MONTHS[next.months[0]]}</span>
+        <div className="card season">
+          <span className="eyebrow"><Icon name="calendar" size={14} /> Ensuite · à partir de {MONTHS[next.months[0]]}</span>
           <h2>{next.name}</h2>
-          {next.tip && <p className="small muted">{next.tip}</p>}
-          <Ideas list={next.ideas} onIdea={onIdea} />
+          {next.tip && <p>{next.tip}</p>}
+          <ChipList items={next.ideas} onPick={onIdea} max={6} />
         </div>
       </div>
-      <h2 className="section-title">Les prochaines fêtes et grands moments</h2>
-      <div className="event-list">
+
+      <SectionTitle title="Les prochaines fêtes" subtitle="Touche un produit pour vérifier sa demande. La date de stock tient compte du délai pour se préparer." />
+      <div className="events">
         {events.map((e) => {
           const d = daysUntil(e.date);
           const order = new Date(e.date.getTime() - e.lead * 86_400_000);
+          const late = d - e.lead <= 7;
           return (
-            <div key={e.key} className="card event-card">
-              <div className="event-head">
-                <div><b className="event-name">{e.name}</b>
-                  <span className="small muted">{fmtDate(e.date)}{e.estimated ? ' (date estimée, ± 1 jour selon la lune)' : ''}</span></div>
-                <span className={`pill ${d <= 14 ? 'st-echec' : d <= 45 ? 'st-a_rappeler' : 'st-confirmee'}`}>{d === 0 ? "aujourd'hui" : `dans ${d} j`}</span>
+            <article key={e.key} className={`card ev ${late ? 'hot' : ''}`}>
+              <div className="ev-top">
+                <div className="ev-date" aria-hidden="true"><b>{e.date.getDate()}</b><small>{e.date.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '')}</small></div>
+                <div className="ev-id">
+                  <span className="ev-name">{e.name}</span>
+                  <span className="ev-sub">{e.date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}{e.estimated ? ' · date estimée' : ''}</span>
+                </div>
+                <span className={`ev-when ${d <= 14 ? 'soon' : d <= 45 ? 'mid' : ''}`}>{d === 0 ? 'aujourd’hui' : `J-${d}`}</span>
               </div>
-              <p className="small"><b>Stock prêt avant le {order.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}.</b> {e.tip}</p>
-              <Ideas list={e.ideas} onIdea={onIdea} />
-              <button className="btn btn-ghost btn-sm" onClick={() => onIa('periode', e.name)}><Icon name="spark" size={14} /> Analyse IA pour {e.name}</button>
-            </div>
+              <div className="ev-stock"><Icon name="box" size={16} /><span><b>Stock prêt avant le {dayMonth(order)}.</b> {e.tip}</span></div>
+              <ChipList items={e.ideas} onPick={onIdea} max={5} />
+              <div className="ev-foot">
+                <button className="btn-link" onClick={() => onIa('periode', e.name)}><Icon name="spark" size={15} /> Analyse IA de cette fête</button>
+              </div>
+            </article>
           );
         })}
       </div>
-      <details className="card">
-        <summary><b>Toutes les saisons de l’année</b></summary>
-        <div className="stack" style={{ marginTop: 10 }}>
+
+      <details className="card pnl all-seasons">
+        <summary>Toutes les saisons de l’année <Icon name="down" size={18} /></summary>
+        <div className="season-rows">
           {seasonsFor(country).map((s) => (
-            <div key={s.name}><b>{s.name}</b> <span className="small muted">({s.months.map((m) => MONTHS[m]).join(', ')})</span><Ideas list={s.ideas} onIdea={onIdea} /></div>
+            <div key={s.name} className="season-row">
+              <b>{s.name}<small>{s.months.map((m) => MONTHS[m]).join(', ')}</small></b>
+              <ChipList items={s.ideas} onPick={onIdea} max={10} />
+            </div>
           ))}
         </div>
       </details>
-    </div>
+    </>
   );
 }
 
@@ -158,74 +165,78 @@ function GoogleLive({ country, onIdea }: { country: string; onIdea: (i: string) 
   useEffect(() => { if (loaded && !feed) void refresh(); }, [loaded, feed, refresh]);
   const addKw = () => { const k = kw.trim(); if (k && compare.length < 5 && !compare.includes(k)) setCompare([...compare, k]); setKw(''); };
   return (
-    <div className="stack">
-      <div className="card">
-        <div className="row" style={{ justifyContent: 'space-between' }}>
-          <div><h2>Ce que les gens cherchent sur Google aujourd’hui</h2>
-            <p className="small muted">{countryName(country)} · source officielle Google Trends · {feed ? `mis à jour ${new Date(feed.fetched_at).toLocaleString('fr-FR')}` : 'chargement…'}</p></div>
-          <button className="btn btn-soft btn-sm" onClick={refresh}>Actualiser</button>
-        </div>
-        <p className="small muted">Ce sont toutes les recherches qui montent (actualité, sport, produits…). Repère celles qui peuvent devenir une vente.</p>
-        {err && <div className="alert alert-ko">{err}</div>}
-        {!feed?.items?.length ? <Empty title={loaded ? 'Recherche des tendances en cours…' : 'Chargement…'}>Les résultats arrivent en quelques secondes.</Empty> : (
-          <div className="trend-list">
-            {feed.items.map((it, i) => (
-              <div key={i} className="trend-item">
-                {it.picture ? <img src={it.picture} alt="" loading="lazy" /> : <span className="trend-rank">{i + 1}</span>}
-                <div className="trend-text">
-                  <b>{it.title}</b>
-                  <span className="small muted">{it.traffic} recherches{it.news?.[0] ? ` · ${it.news[0].source}` : ''}</span>
-                  {it.news?.[0] && <a className="small" href={it.news[0].url} target="_blank" rel="noreferrer">{it.news[0].title}</a>}
+    <div className="two-col wide-left">
+      <Panel icon="up" title="Recherches qui montent aujourd’hui"
+        subtitle={<>{countryName(country)} · Google Trends · {feed ? `mis à jour à ${new Date(feed.fetched_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : 'chargement…'}</>}
+        action={<button className="btn btn-soft btn-sm" onClick={refresh}><Icon name="refresh" size={15} /> Actualiser</button>}>
+        {err && <Note tone="ko">{err}</Note>}
+        {!feed?.items?.length
+          ? <EmptyState icon="up" title={loaded ? 'Recherche des tendances…' : 'Chargement…'}>Les résultats arrivent en quelques secondes.</EmptyState>
+          : (
+            <div className="trend-rows">
+              {feed.items.map((it, i) => (
+                <div key={i} className="trend-row">
+                  <span className="trend-n">{i + 1}</span>
+                  {it.picture ? <img className="trend-pic" src={it.picture} alt="" loading="lazy" /> : <span className="trend-pic"><Icon name="search" /></span>}
+                  <div className="trend-body">
+                    <b>{it.title}</b>
+                    <span className="trend-meta"><span className="traffic">{it.traffic} recherches</span>{it.news?.[0] && <span>· {it.news[0].source}</span>}</span>
+                    {it.news?.[0] && <a href={it.news[0].url} target="_blank" rel="noreferrer">{it.news[0].title}</a>}
+                  </div>
+                  <button className="btn btn-ghost btn-sm" onClick={() => onIdea(it.title)}>Vérifier</button>
                 </div>
-                <button className="btn btn-ghost btn-sm" onClick={() => onIdea(it.title)}>Vérifier</button>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-      <div className="card">
-        <h2>Comparer des produits sur Google</h2>
-        <p className="small muted">Écris jusqu’à 5 produits (ex. ventilateur, climatiseur) pour voir lequel est le plus recherché sur 12 mois.</p>
-        <div className="row">
-          <input className="input" style={{ flex: '1 1 200px' }} value={kw} maxLength={60} placeholder="Nom d’un produit" onChange={(e) => setKw(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') addKw(); }} />
-          <button className="btn btn-primary" onClick={addKw} disabled={compare.length >= 5}>Ajouter</button>
+              ))}
+            </div>
+          )}
+        <p className="small muted">Toutes les recherches qui montent : actualité, sport, produits… Repère celles qui peuvent devenir une vente.</p>
+      </Panel>
+      <Panel icon="chart" title="Comparer des produits" subtitle="Jusqu’à 5 produits, sur 12 mois : lequel est le plus recherché ?">
+        <div className="add-row">
+          <input className="input" value={kw} maxLength={60} placeholder="ex. ventilateur" onChange={(e) => setKw(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') addKw(); }} />
+          <button className="btn btn-primary" onClick={addKw} disabled={compare.length >= 5 || !kw.trim()}><Icon name="plus" size={16} /> Ajouter</button>
         </div>
-        {compare.length > 0 && <>
-          <div className="idea-chips">{compare.map((k) => <button key={k} className="idea-chip on" onClick={() => setCompare(compare.filter((x) => x !== k))} aria-label={`Retirer ${k}`}>{k} ×</button>)}</div>
-          <div className="trend-embed"><iframe key={compare.join('|') + country} title="Comparaison Google Trends" src={trendsEmbed(compare, country)} loading="lazy" /></div>
-          <a className="small" href={trendsExplore(compare.join(','), country)} target="_blank" rel="noreferrer">Ouvrir la comparaison sur Google Trends</a>
-        </>}
-      </div>
+        {compare.length === 0
+          ? <EmptyState icon="chart" title="Ajoute un premier produit">La courbe Google s’affiche ici.</EmptyState>
+          : <>
+            <div className="idea-chips">{compare.map((k) => <button key={k} className="idea-chip on" onClick={() => setCompare(compare.filter((x) => x !== k))} aria-label={`Retirer ${k}`}>{k} ×</button>)}</div>
+            <div className="trend-embed"><iframe key={compare.join('|') + country} title="Comparaison Google Trends" src={trendsEmbed(compare, country)} loading="lazy" /></div>
+            <a className="btn-link" href={trendsExplore(compare.join(','), country)} target="_blank" rel="noreferrer">Ouvrir sur Google Trends <Icon name="external" size={14} /></a>
+          </>}
+      </Panel>
     </div>
   );
 }
 
 const AD_PRESETS = ['ventilateur', 'montre', 'parfum', 'chaussures', 'robe', 'téléphone', 'écouteurs', 'crème', 'sac', 'mixeur', 'lampe solaire', 'perruque'];
+const AD_TIPS = [
+  ['Active depuis plus de 3 semaines', 'Le vendeur gagne de l’argent, sinon il l’aurait arrêtée.'],
+  ['Plusieurs versions de la même pub', 'Il investit sur ce produit : la demande est là.'],
+  ['Plusieurs boutiques sur le même produit', 'Démarque-toi par le prix, l’offre ou la livraison.'],
+  ['Commentaires « prix ? », « dispo ? »', 'Signe d’intérêt réel des acheteurs.'],
+];
 function Pubs({ country }: { country: string }) {
   const [q, setQ] = useState('');
   const go = (term: string) => window.open(metaAds(term, country), '_blank', 'noreferrer');
   return (
-    <div className="stack">
-      <div className="card">
-        <h2>Ce que les autres vendeurs mettent en publicité</h2>
-        <p className="small muted">La bibliothèque publicitaire de Facebook et Instagram est publique et gratuite. Un produit en pub depuis plusieurs semaines par plusieurs boutiques au {countryName(country)} se vend probablement bien : regarde la date de début des pubs, les prix et les visuels.</p>
-        <div className="row">
-          <input className="input" style={{ flex: '1 1 200px' }} value={q} maxLength={60} placeholder="Produit à rechercher" onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && q.trim()) go(q.trim()); }} />
-          <button className="btn btn-primary" onClick={() => q.trim() && go(q.trim())}>Voir les pubs</button>
-          <a className="btn btn-soft" href={tiktokSearch(`${q || 'boutique'} ${countryName(country)}`)} target="_blank" rel="noreferrer">Sur TikTok</a>
+    <>
+      <Panel icon="target" title="Ce que les autres vendeurs mettent en pub"
+        subtitle={`Bibliothèque publicitaire Facebook et Instagram, publique et gratuite, filtrée sur ${countryName(country)}.`}>
+        <div className="add-row">
+          <span className="search-in" style={{ maxWidth: 'none' }}><Icon name="search" size={18} />
+            <input className="input" value={q} maxLength={60} placeholder="Produit à rechercher" onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && q.trim()) go(q.trim()); }} /></span>
+          <button className="btn btn-primary" onClick={() => q.trim() && go(q.trim())} disabled={!q.trim()}>Voir les pubs</button>
         </div>
-        <div className="idea-chips">{AD_PRESETS.map((p) => <button key={p} className="idea-chip" onClick={() => go(p)}>{p}</button>)}</div>
+        <div className="row" style={{ gap: 8 }}>
+          <span className="small muted">Idées :</span>
+          <ChipList items={AD_PRESETS} onPick={go} max={12} />
+        </div>
+        <a className="btn-link" href={tiktokSearch(`${q || 'boutique'} ${countryName(country)}`)} target="_blank" rel="noreferrer">Chercher aussi sur TikTok <Icon name="external" size={14} /></a>
+      </Panel>
+      <SectionTitle title="Comment repérer une pub qui marche" />
+      <div className="tips">
+        {AD_TIPS.map(([t, d], i) => <div key={t} className="tip"><span className="tip-n">{i + 1}</span><b>{t}</b><span>{d}</span></div>)}
       </div>
-      <div className="card">
-        <h3>Comment lire une pub qui marche</h3>
-        <ul className="small">
-          <li><b>Active depuis plus de 3 semaines</b> : le vendeur gagne de l’argent, sinon il l’aurait arrêtée.</li>
-          <li><b>Plusieurs versions de la même pub</b> : il investit sur ce produit.</li>
-          <li><b>Plusieurs boutiques vendent le même produit</b> : la demande est réelle ; démarque-toi par le prix, l’offre ou la livraison.</li>
-          <li><b>Commentaires « prix ? », « dispo à … ? »</b> : signe d’intérêt.</li>
-        </ul>
-      </div>
-    </div>
+    </>
   );
 }
 
@@ -243,35 +254,35 @@ function Clients({ onIdea }: { onIdea: (i: string) => void }) {
     return [...m.values()].sort((a, b) => b.searches - a.searches);
   }, [rows]);
   const missing = grouped.filter((g) => g.results === 0);
-  if (!rows) return <div className="empty">Chargement…</div>;
+  if (!rows) return <EmptyState icon="search" title="Chargement…" />;
   return (
-    <div className="stack">
-      <div className="card">
-        <h2>Produits demandés que tu n’as pas</h2>
-        <p className="small muted">Recherches faites sur ta boutique ces 30 derniers jours qui n’ont donné aucun résultat : ce sont des ventes possibles.</p>
-        {missing.length === 0 ? <Empty title="Rien pour l’instant">Les recherches sans résultat apparaîtront ici.</Empty> : (
-          <div className="idea-chips">{missing.slice(0, 30).map((g) => <button key={g.query} className="idea-chip warn" onClick={() => onIdea(g.query)}>{g.query} · {g.searches}×</button>)}</div>
-        )}
-      </div>
-      <div className="card">
-        <h2>Toutes les recherches de tes clients</h2>
-        {grouped.length === 0 ? <Empty title="Pas encore de recherches">Chaque recherche faite dans la boutique (3 lettres ou plus) est comptée ici, sans nom ni numéro.</Empty> : (
+    <>
+      <Panel icon="alert" title="Demandés, mais pas dans ta boutique" subtitle="Recherches des 30 derniers jours sans aucun résultat : ce sont des ventes possibles.">
+        {missing.length === 0
+          ? <EmptyState icon="check" title="Rien pour l’instant">Les recherches sans résultat apparaîtront ici.</EmptyState>
+          : <ChipList tone="warn" items={missing.map((g) => g.query)} onPick={onIdea} max={30} />}
+      </Panel>
+      <Panel icon="search" title="Toutes les recherches de tes clients" subtitle="Chaque recherche de 3 lettres ou plus, sans nom ni numéro.">
+        {grouped.length === 0 ? <EmptyState icon="search" title="Pas encore de recherches">Elles s’afficheront ici dès que tes clients utiliseront la recherche de la boutique.</EmptyState> : (
           <div className="tablewrap"><table className="t rt">
-            <thead><tr><th>Recherche</th><th>Fois</th><th>Résultats trouvés</th><th></th></tr></thead>
+            <thead><tr><th>Recherche</th><th>Fois</th><th>Résultats</th><th></th></tr></thead>
             <tbody>{grouped.slice(0, 100).map((g) => (
-              <tr key={g.query}><td className="head">{g.query}</td><td data-label="Fois" className="tab">{g.searches}</td>
-                <td data-label="Résultats">{g.results === 0 ? <span className="pill st-echec">aucun</span> : g.results}</td>
-                <td><button className="btn btn-ghost btn-sm" onClick={() => onIdea(g.query)}>Vérifier</button></td></tr>
+              <tr key={g.query}><td className="head"><b>{g.query}</b></td><td data-label="Fois" className="tab">{g.searches}</td>
+                <td data-label="Résultats">{g.results === 0 ? <span className="risk-badge r-high">aucun</span> : <span className="tab">{g.results}</span>}</td>
+                <td className="acts"><button className="btn btn-ghost btn-sm" onClick={() => onIdea(g.query)}>Vérifier</button></td></tr>
             ))}</tbody>
           </table></div>
         )}
-      </div>
-    </div>
+      </Panel>
+    </>
   );
 }
 
+const FEATS = ['Produits tendance du moment, par pays', 'Quoi vendre pour une fête ou une saison', 'Potentiel d’un produit avant d’acheter le stock', 'Idées de publicités qui vendent'];
+
 export function IaTab({ country, preset }: { country: string; preset: { kind: string; topic: string } | null }) {
   const [sub, setSub] = useState<Sub | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const [linked, setLinked] = useState<boolean | null>(null);
   const [list, setList] = useState<Analysis[]>([]);
   const [kind, setKind] = useState(preset?.kind ?? 'tendances');
@@ -279,14 +290,13 @@ export function IaTab({ country, preset }: { country: string; preset: { kind: st
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [open, setOpen] = useState<Analysis | null>(null);
-  const [del, setDel] = useState<Analysis | null>(null);
   const load = useCallback(async () => {
     const [s, a, st] = await Promise.all([
       supabase.from('ia_subscription').select('*').eq('id', 1).maybeSingle(),
       supabase.from('ia_analyses').select('*').order('created_at', { ascending: false }).limit(50),
       supabase.rpc('ia_status'),
     ]);
-    setSub(s.data as Sub | null); setList((a.data ?? []) as Analysis[]); setLinked(Boolean((st.data as { linked?: boolean } | null)?.linked));
+    setSub(s.data as Sub | null); setList((a.data ?? []) as Analysis[]); setLinked(Boolean((st.data as { linked?: boolean } | null)?.linked)); setLoaded(true);
   }, []);
   useEffect(() => { void load(); }, [load]);
   useLiveRefresh(load, { tables: ['ia_analyses', 'ia_subscription'], every: 30_000 });
@@ -304,77 +314,71 @@ export function IaTab({ country, preset }: { country: string; preset: { kind: st
   }
   async function remove(a: Analysis) {
     const { error } = await supabase.from('ia_analyses').delete().eq('id', a.id);
-    setDel(null); if (open?.id === a.id) setOpen(null);
+    setOpen(null);
     if (error) setErr(errorMessage(error)); else void load();
   }
 
-  if (!sub) return <div className="empty">Chargement…</div>;
+  if (!loaded) return <EmptyState icon="spark" title="Chargement…" />;
   if (!active) return (
-    <div className="card ia-paywall">
-      <span className="ia-badge"><Icon name="spark" size={16} /> Option payante</span>
-      <h2>L’analyse IA lit le web pour toi</h2>
-      <p>Choisis un pays et une question (« quels produits vendre pour la Tabaski ? », « ce produit va-t-il marcher ? »). L’IA cherche les signaux récents sur le web — boutiques, publicités, actualité, saison — et te rend un plan clair avec les prix indicatifs et le moment d’agir, sources à l’appui.</p>
-      <ul className="small">
-        <li>Produits tendance du moment, par pays</li><li>Quoi vendre pour une fête ou une saison</li>
-        <li>Potentiel d’un produit avant d’acheter le stock</li><li>Idées de publicités qui vendent</li>
-      </ul>
-      <Link className="btn btn-primary" to="/admin/abonnement">Voir les formules et m’abonner</Link>
+    <div className="paywall">
+      <div className="paywall-main">
+        <span className="ia-badge"><Icon name="spark" size={15} /> Option payante</span>
+        <h2>L’analyse IA lit le web pour toi</h2>
+        <p>Pose ta question (« quoi vendre pour la Tabaski ? », « ce produit va-t-il marcher ? »). L’IA cherche les signaux récents — boutiques, publicités, actualité, saison — et te rend un plan clair : produits, prix indicatifs, moment d’agir, sources à l’appui.</p>
+        <Link className="btn btn-buy" to="/admin/abonnement">Voir les formules et m’abonner</Link>
+      </div>
+      <ul className="paywall-feats">{FEATS.map((f) => <li key={f}><Icon name="check" size={18} />{f}</li>)}</ul>
     </div>
   );
   return (
-    <div className="stack">
-      <div className="card">
-        <div className="row" style={{ justifyContent: 'space-between' }}>
-          <h2><Icon name="spark" /> Nouvelle analyse</h2>
-          <span className="pill st-confirmee">{sub.credits} analyse(s) restante(s) · jusqu’au {new Date(sub.period_end!).toLocaleDateString('fr-FR')}</span>
-        </div>
-        {linked === false && <div className="alert alert-warn">Le service IA n’est pas encore relié : <Link to="/admin/abonnement">Abonnement › Connexion</Link>.</div>}
-        <div className="grid2">
+    <>
+      <Panel icon="spark" title="Nouvelle analyse" subtitle={<>Pays : <b>{countryName(country)}</b> · 1 à 3 minutes · 1 crédit, rendu si l’analyse échoue</>}
+        action={<span className="status-dot on">{sub!.credits} crédit{sub!.credits > 1 ? 's' : ''} · jusqu’au {new Date(sub!.period_end!).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}</span>}>
+        {linked === false && <Note tone="warn">Le service IA n’est pas encore relié : <Link to="/admin/abonnement">Abonnement IA › Connexion</Link>.</Note>}
+        <div className="fgrid c2">
           <label className="field"><span>Type d’analyse</span>
             <select className="input" value={kind} onChange={(e) => setKind(e.target.value)}>
               {Object.entries(KIND_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
             </select></label>
           <label className="field"><span>{kind === 'produit' ? 'Produit' : kind === 'periode' ? 'Période ou fête' : 'Précision (facultatif)'}</span>
             <input className="input" value={topic} maxLength={200} onChange={(e) => setTopic(e.target.value)}
-              placeholder={kind === 'produit' ? 'ex. ventilateur rechargeable' : kind === 'periode' ? 'ex. Tabaski, rentrée, saison des pluies' : 'ex. mode femme, électroménager'} /></label>
+              placeholder={kind === 'produit' ? 'ex. ventilateur rechargeable' : kind === 'periode' ? 'ex. Tabaski, rentrée' : 'ex. mode femme, électroménager'} /></label>
         </div>
-        <p className="small muted">Pays : <b>{countryName(country)}</b> (à changer en haut de la page). Une analyse prend 1 à 3 minutes et utilise 1 crédit, rendu si elle échoue.</p>
-        {err && <div className="alert alert-ko">{err}</div>}
-        <button className="btn btn-primary" onClick={run} disabled={busy}>{busy ? 'Envoi…' : 'Lancer l’analyse'}</button>
-      </div>
-      <h2 className="section-title">Mes analyses</h2>
-      {list.length === 0 ? <Empty title="Aucune analyse">Lance ta première analyse ci-dessus.</Empty> : (
-        <div className="stack">{list.map((a) => (
-          <div key={a.id} className="card ia-row">
-            <div><b>{KIND_LABEL[a.kind]}{a.topic ? ` · ${a.topic}` : ''}</b>
-              <span className="small muted"> {countryName(a.country)} · {new Date(a.created_at).toLocaleString('fr-FR')}</span></div>
-            <div className="row">
-              {a.status === 'en_cours' && <span className="pill st-a_rappeler">En cours…</span>}
-              {a.status === 'erreur' && <span className="pill st-echec" title={a.error}>Échec</span>}
-              {a.status === 'terminee' && <button className="btn btn-soft btn-sm" onClick={() => setOpen(a)}>Lire</button>}
-              <button className="btn btn-ghost btn-sm" onClick={() => setDel(a)}>Supprimer</button>
+        {err && <Note tone="ko">{err}</Note>}
+        <div><button className="btn btn-primary" onClick={run} disabled={busy}><Icon name="spark" size={16} /> {busy ? 'Envoi…' : 'Lancer l’analyse'}</button></div>
+      </Panel>
+      <Panel icon="msg" title="Mes analyses" subtitle="Elles se mettent à jour toutes seules quand elles sont prêtes.">
+        {list.length === 0 ? <EmptyState icon="spark" title="Aucune analyse">Lance ta première analyse ci-dessus.</EmptyState> : (
+          <div className="alist">{list.map((a) => (
+            <div key={a.id} className="arow">
+              <span className="arow-ic"><Icon name={a.kind === 'pub' ? 'target' : a.kind === 'periode' ? 'calendar' : a.kind === 'produit' ? 'box' : 'up'} size={18} /></span>
+              <div className="arow-body"><b>{KIND_LABEL[a.kind]}{a.topic ? ` · ${a.topic}` : ''}</b>
+                <span>{countryName(a.country)} · {new Date(a.created_at).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span></div>
+              <div className="arow-acts">
+                {a.status === 'en_cours' && <span className="risk-badge r-mid">En cours…</span>}
+                {a.status === 'erreur' && <span className="risk-badge r-high">Échec</span>}
+                <button className={`btn btn-sm ${a.status === 'terminee' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setOpen(a)}>{a.status === 'terminee' ? 'Lire' : 'Détails'}</button>
+              </div>
+              {a.status === 'erreur' && <p className="arow-err">{a.error}</p>}
             </div>
-            {a.status === 'erreur' && <p className="small" style={{ color: 'var(--ko)', margin: 0 }}>{a.error}</p>}
-          </div>
-        ))}</div>
-      )}
+          ))}</div>
+        )}
+      </Panel>
       {open && (
         <Modal label="Analyse IA" onClose={() => setOpen(null)} wide>
-          <h2>{KIND_LABEL[open.kind]}{open.topic ? ` · ${open.topic}` : ''}</h2>
-          <p className="small muted">{countryName(open.country)} · {new Date(open.created_at).toLocaleString('fr-FR')} · estimation à vérifier sur le terrain</p>
-          <RichText text={open.result} />
-          {open.sources.length > 0 && <details><summary><b>Sources ({open.sources.length})</b></summary>
+          <ModalHead icon="spark" title={`${KIND_LABEL[open.kind]}${open.topic ? ` · ${open.topic}` : ''}`}
+            subtitle={`${countryName(open.country)} · ${new Date(open.created_at).toLocaleString('fr-FR')} · estimation à vérifier sur le terrain`} />
+          {open.status === 'terminee' ? <RichText text={open.result} />
+            : open.status === 'erreur' ? <Note tone="ko">{open.error}</Note>
+            : <Note icon="clock">Analyse en cours : le résultat s’affichera ici automatiquement.</Note>}
+          {open.sources.length > 0 && <details><summary className="btn-link">Sources ({open.sources.length})</summary>
             <ul className="small">{open.sources.map((s) => <li key={s.url}><a href={s.url} target="_blank" rel="noreferrer">{s.title || s.url}</a></li>)}</ul></details>}
-          <button className="btn btn-ghost btn-block" onClick={() => setOpen(null)}>Fermer</button>
+          <ModalFoot>
+            <DangerConfirm label="Supprimer" question={<>Supprimer définitivement cette analyse ? Le crédit utilisé n’est pas rendu.</>} onConfirm={() => remove(open)} />
+            <button className="btn btn-ghost" onClick={() => setOpen(null)}>Fermer</button>
+          </ModalFoot>
         </Modal>
       )}
-      {del && (
-        <Modal label="Supprimer l’analyse" onClose={() => setDel(null)}>
-          <h2>Supprimer cette analyse ?</h2>
-          <p>« {KIND_LABEL[del.kind]}{del.topic ? ` · ${del.topic}` : ''} » sera effacée définitivement. Le crédit utilisé n’est pas rendu.</p>
-          <div className="row"><button className="btn btn-ko" onClick={() => remove(del)}>Oui, supprimer</button><button className="btn btn-ghost" onClick={() => setDel(null)}>Non</button></div>
-        </Modal>
-      )}
-    </div>
+    </>
   );
 }

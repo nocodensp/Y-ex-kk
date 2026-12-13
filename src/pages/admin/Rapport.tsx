@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react';
 import { fcfa } from '../../lib/format';
 import { Icon } from '../../components/ui';
+import { EmptyState, Note, PageHeader, Panel, Stat, Stats } from '../../components/kit';
 import { useCostData } from '../../lib/useCosts';
 import type { Order } from '../../lib/supabase';
 
 const DAY = 86_400_000;
 const monday = (d: Date) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
 const fmt = (d: Date) => d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+const SOURCE: Record<string, string> = { fb: 'Facebook', ig: 'Instagram', tt: 'TikTok', wa: 'WhatsApp', direct: 'Direct' };
 
 function stats(orders: Order[], from: Date, to: Date, cost: (pid: string) => number | null) {
   const list = orders.filter((o) => { const t = new Date(o.created_at).getTime(); return t >= from.getTime() && t < to.getTime(); });
@@ -29,6 +31,15 @@ function stats(orders: Order[], from: Date, to: Date, cost: (pid: string) => num
   };
 }
 
+/** Variation par rapport à la semaine d'avant ; `lowerIsBetter` pour les refus */
+function Delta({ a, b, lowerIsBetter = false }: { a: number; b: number; lowerIsBetter?: boolean }) {
+  if (!b) return <span className="delta flat">pas de comparaison</span>;
+  const d = Math.round(((a - b) / b) * 100);
+  if (d === 0) return <span className="delta flat">= semaine d’avant</span>;
+  const good = lowerIsBetter ? d < 0 : d > 0;
+  return <span className={`delta ${good ? 'up' : 'down'}`}>{d > 0 ? '▲' : '▼'} {Math.abs(d)} %</span>;
+}
+
 /** Rapport de la semaine : chiffres clés comparés à la semaine précédente, à partager sur WhatsApp. */
 export default function Rapport() {
   const { orders, costs, loaded } = useCostData();
@@ -39,9 +50,8 @@ export default function Rapport() {
   const cost = (pid: string) => { const c = costs.get(pid); return c && c.purchase_cost > 0 ? c.purchase_cost + c.extra_cost + c.ad_cost : null; };
   const cur = useMemo(() => stats(orders, start, end, cost), [orders, costs, start]); // eslint-disable-line react-hooks/exhaustive-deps
   const prev = useMemo(() => stats(orders, prevStart, start, cost), [orders, costs, start]); // eslint-disable-line react-hooks/exhaustive-deps
-  const delta = (a: number, b: number) => (b ? `${a >= b ? '▲' : '▼'} ${Math.abs(Math.round(((a - b) / b) * 100))} % vs semaine d’avant` : 'pas de comparaison');
   const pct = (x: number | null) => (x === null ? '—' : `${Math.round(x * 100)} %`);
-  const label = offset === 0 ? 'Cette semaine (en cours)' : offset === 1 ? 'Semaine dernière' : `Semaine du ${fmt(start)}`;
+  const label = offset === 0 ? 'Cette semaine (en cours)' : offset === 1 ? 'Semaine dernière' : `Il y a ${offset} semaines`;
   const share = [
     `📊 Rapport Yéex Ñàkk — semaine du ${fmt(start)} au ${fmt(new Date(end.getTime() - DAY))}`,
     `Commandes : ${cur.orders} · livrées : ${cur.delivered}`,
@@ -50,32 +60,49 @@ export default function Rapport() {
     `Taux de confirmation : ${pct(cur.confirmRate)} · refus à la livraison : ${pct(cur.failRate)}`,
     cur.top[0] ? `Meilleure vente : ${cur.top[0].name} (${cur.top[0].qty})` : '',
   ].filter(Boolean).join('\n');
+  const topMax = Math.max(1, ...cur.top.map((t) => t.qty));
+  const srcMax = Math.max(1, ...cur.sources.map(([, n]) => n));
 
   return (
     <>
-      <div className="page-head"><div><h1>Rapport de la semaine</h1><p className="muted small">Chaque lundi à 8 h, un résumé arrive dans ta cloche. Tu peux aussi le partager sur WhatsApp.</p></div>
-        <a className="btn btn-primary" href={`https://wa.me/?text=${encodeURIComponent(share)}`} target="_blank" rel="noreferrer"><Icon name="wa" size={16} /> Partager sur WhatsApp</a></div>
-      <div className="row" style={{ marginBottom: 12 }}>
-        <button className="btn btn-soft btn-sm" onClick={() => setOffset(offset + 1)} aria-label="Semaine précédente">←</button>
-        <b>{label}</b> <span className="muted small">du {fmt(start)} au {fmt(new Date(end.getTime() - DAY))}</span>
-        <button className="btn btn-soft btn-sm" onClick={() => setOffset(Math.max(0, offset - 1))} disabled={offset === 0} aria-label="Semaine suivante">→</button>
+      <PageHeader icon="chart" title="Rapport de la semaine" subtitle="Chaque lundi à 8 h, un résumé arrive dans ta cloche. Tu peux aussi le partager sur WhatsApp."
+        actions={<a className="btn btn-primary" href={`https://wa.me/?text=${encodeURIComponent(share)}`} target="_blank" rel="noreferrer"><Icon name="wa" size={16} /> Partager sur WhatsApp</a>} />
+      <div className="weeknav">
+        <button onClick={() => setOffset(offset + 1)} disabled={offset >= 7} aria-label="Semaine précédente"><Icon name="back" size={18} /></button>
+        <div className="weeknav-label"><b>{label}</b><small>du {fmt(start)} au {fmt(new Date(end.getTime() - DAY))}</small></div>
+        <button onClick={() => setOffset(Math.max(0, offset - 1))} disabled={offset === 0} aria-label="Semaine suivante"><Icon name="chevron" size={18} /></button>
       </div>
-      {!loaded ? <div className="empty">Chargement…</div> : offset > 7 ? <div className="alert alert-warn">Le rapport couvre les 8 dernières semaines.</div> : <>
-        <div className="kpis">
-          <div className="kpi"><span className="l">Commandes reçues</span><span className="v">{cur.orders}</span><span className="s">{delta(cur.orders, prev.orders)}</span></div>
-          <div className="kpi"><span className="l">Livrées</span><span className="v">{cur.delivered}</span><span className="s">{delta(cur.delivered, prev.delivered)}</span></div>
-          <div className="kpi"><span className="l">Ventes livrées</span><span className="v">{fcfa(cur.sales)}</span><span className="s">{delta(cur.sales, prev.sales)}</span></div>
-          <div className="kpi"><span className="l">Marge brute</span><span className="v">{cur.marginKnown ? fcfa(cur.margin) : '—'}</span><span className="s">{cur.marginKnown ? delta(cur.margin, prev.margin) : 'renseigne les prix d’achat (Prix et marges)'}</span></div>
-          <div className="kpi"><span className="l">Taux de confirmation</span><span className="v">{pct(cur.confirmRate)}</span><span className="s">semaine d’avant : {pct(prev.confirmRate)}</span></div>
-          <div className="kpi"><span className="l">Refus à la livraison</span><span className="v">{pct(cur.failRate)}</span><span className="s">semaine d’avant : {pct(prev.failRate)}</span></div>
-        </div>
-        <div className="grid2">
-          <div className="card"><h3>Meilleures ventes</h3>
-            {cur.top.length === 0 ? <p className="muted small">Aucune livraison cette semaine.</p> :
-              <ol className="small">{cur.top.map((t) => <li key={t.name}><b>{t.name}</b> · {t.qty} vendu(s) · {fcfa(t.sales)}</li>)}</ol>}</div>
-          <div className="card"><h3>D’où viennent les commandes</h3>
-            {cur.sources.length === 0 ? <p className="muted small">Aucune commande.</p> :
-              <ul className="small">{cur.sources.map(([s, n]) => <li key={s}><b>{({ fb: 'Facebook', ig: 'Instagram', tt: 'TikTok', wa: 'WhatsApp', direct: 'Direct' } as Record<string, string>)[s] ?? s}</b> : {n}</li>)}</ul>}</div>
+      {!loaded ? <EmptyState icon="chart" title="Chargement…" /> : <>
+        <Stats min={190}>
+          <Stat label="Commandes reçues" value={cur.orders} hint={<Delta a={cur.orders} b={prev.orders} />} />
+          <Stat label="Livrées" value={cur.delivered} hint={<Delta a={cur.delivered} b={prev.delivered} />} />
+          <Stat label="Ventes livrées" value={fcfa(cur.sales)} tone="accent" hint={<Delta a={cur.sales} b={prev.sales} />} />
+          <Stat label="Marge brute" value={cur.marginKnown ? fcfa(cur.margin) : '—'} hint={cur.marginKnown ? <Delta a={cur.margin} b={prev.margin} /> : 'renseigne les prix d’achat'} />
+          <Stat label="Taux de confirmation" value={pct(cur.confirmRate)} hint={`semaine d’avant : ${pct(prev.confirmRate)}`} />
+          <Stat label="Refus à la livraison" value={pct(cur.failRate)} tone={cur.failRate !== null && cur.failRate >= 0.25 ? 'ko' : undefined} hint={`semaine d’avant : ${pct(prev.failRate)}`} />
+        </Stats>
+        {!cur.marginKnown && cur.delivered > 0 && <Note>La marge s’affiche quand chaque produit vendu a un prix d’achat (Catalogue › Prix et marges).</Note>}
+        <div className="two-col">
+          <Panel icon="up" title="Meilleures ventes" subtitle="Colis livrés cette semaine.">
+            {cur.top.length === 0 ? <EmptyState icon="box" title="Aucune livraison cette semaine" /> : (
+              <div className="rank">{cur.top.map((t) => (
+                <div key={t.name} className="rank-row">
+                  <div className="rank-meta"><b>{t.name}</b><span>{t.qty} vendu{t.qty > 1 ? 's' : ''} · {fcfa(t.sales)}</span></div>
+                  <div className="rank-bar"><i style={{ width: `${(t.qty / topMax) * 100}%` }} /></div>
+                </div>
+              ))}</div>
+            )}
+          </Panel>
+          <Panel icon="target" title="D’où viennent les commandes" subtitle="Grâce aux liens suivis du Kit pub.">
+            {cur.sources.length === 0 ? <EmptyState icon="target" title="Aucune commande cette semaine" /> : (
+              <div className="rank">{cur.sources.map(([s, n]) => (
+                <div key={s} className="rank-row">
+                  <div className="rank-meta"><b>{SOURCE[s] ?? s}</b><span>{n} commande{n > 1 ? 's' : ''}</span></div>
+                  <div className="rank-bar"><i style={{ width: `${(n / srcMax) * 100}%` }} /></div>
+                </div>
+              ))}</div>
+            )}
+          </Panel>
         </div>
       </>}
     </>

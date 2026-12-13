@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Product } from '../lib/supabase';
 import { fcfa, publicOrigin } from '../lib/format';
 import { Icon, Modal } from './ui';
+import { ModalFoot, ModalHead, Note, Tabs } from './kit';
 
 type Channel = 'wa' | 'fb' | 'tt';
 const CH: Record<Channel, string> = { wa: 'WhatsApp', fb: 'Facebook / Instagram', tt: 'TikTok' };
@@ -89,20 +90,24 @@ export function KitPub({ p, onClose }: { p: Product; onClose: () => void }) {
 
   return (
     <Modal label={`Kit pub · ${p.name}`} onClose={onClose} wide>
-      <h2>Kit pub · {p.name}</h2>
-      <p className="small muted">Un visuel carré et des textes prêts à publier. Chaque lien est suivi : tu verras d’où viennent les commandes dans le tableau de bord.</p>
-      <canvas ref={canvas} width={1080} height={1080} className="kit-canvas" aria-label="Visuel publicitaire" />
-      {imgErr && <p className="small muted">La photo n’a pas pu être ajoutée au visuel ; le reste est prêt.</p>}
-      <button className="btn btn-primary btn-block" onClick={download}>Télécharger / partager le visuel</button>
-      <div className="segmented seo-tabs" role="tablist" style={{ margin: '12px 0 8px' }}>
-        {(Object.keys(CH) as Channel[]).map((c) => <button key={c} role="tab" aria-selected={ch === c} className={ch === c ? 'on' : ''} onClick={() => setCh(c)}>{CH[c]}</button>)}
+      <ModalHead icon="bolt" title={`Kit pub · ${p.name}`} subtitle="Un visuel carré et des textes prêts à publier. Chaque lien est suivi : tu vois d’où viennent les commandes dans le rapport de la semaine." />
+      <div className="kit-grid">
+        <div className="kit-visual">
+          <canvas ref={canvas} width={1080} height={1080} className="kit-canvas" aria-label="Visuel publicitaire" />
+          {imgErr && <Note tone="warn">La photo n’a pas pu être ajoutée au visuel ; le reste est prêt.</Note>}
+          <button className="btn btn-primary" onClick={download}><Icon name="download" size={16} /> Télécharger ou partager le visuel</button>
+        </div>
+        <div className="kit-side">
+          <Tabs label="Réseau" value={ch} onChange={setCh} items={(Object.keys(CH) as Channel[]).map((c) => ({ key: c, label: CH[c] }))} />
+          <div className="kit-text">{t[ch]}</div>
+          <div className="kit-acts">
+            <button className="btn btn-soft" onClick={copy}><Icon name={copied ? 'check' : 'copy'} size={16} /> {copied ? 'Copié !' : 'Copier le texte'}</button>
+            {ch === 'wa' && <a className="btn btn-soft" href={`https://wa.me/?text=${encodeURIComponent(t.wa)}`} target="_blank" rel="noreferrer"><Icon name="wa" size={16} /> Envoyer</a>}
+          </div>
+          <p className="small muted">Lien suivi : <code>{link(ch).replace(/^https?:\/\//, '')}</code></p>
+        </div>
       </div>
-      <div className="kit-text">{t[ch]}</div>
-      <div className="row" style={{ marginTop: 8 }}>
-        <button className="btn btn-soft" onClick={copy}><Icon name="copy" size={16} /> {copied ? 'Copié !' : 'Copier le texte'}</button>
-        {ch === 'wa' && <a className="btn btn-soft" href={`https://wa.me/?text=${encodeURIComponent(t.wa)}`} target="_blank" rel="noreferrer"><Icon name="wa" size={16} /> Envoyer sur WhatsApp</a>}
-      </div>
-      <button className="btn btn-ghost btn-block" onClick={onClose}>Fermer</button>
+      <ModalFoot><button className="btn btn-ghost" onClick={onClose}>Fermer</button></ModalFoot>
     </Modal>
   );
 }
