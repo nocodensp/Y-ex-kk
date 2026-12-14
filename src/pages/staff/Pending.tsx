@@ -3,6 +3,8 @@ import { Navigate } from 'react-router-dom';
 import { homeFor, useAuth } from '../../lib/auth';
 import { isPending } from '../../lib/perms';
 import { Icon } from '../../components/ui';
+import { BrandLogo } from '../../components/BrandLogo';
+import { shopName } from '../../lib/settings';
 
 /** Compte créé avec un lien d'invitation : il attend qu'un administrateur valide l'accès. */
 export default function Pending() {
@@ -22,14 +24,14 @@ export default function Pending() {
   return (
     <div className="auth">
       <div className="box" style={{ display: 'grid', gap: 14, textAlign: 'center', justifyItems: 'center' }}>
-        <div className="logo"><img src="/logo-blanc.svg" alt="Yéex Ñàkk" /></div>
+        <div className="logo"><BrandLogo /></div>
         <span className="check" style={{ background: 'var(--lavande)', color: 'var(--violet)', width: 64, height: 64, borderRadius: 99, display: 'grid', placeItems: 'center' }}>
           <Icon name={refused ? 'x' : 'clock'} size={30} />
         </span>
         {refused ? (
           <>
             <h1 style={{ fontSize: 21 }}>Accès non accordé</h1>
-            <p className="muted">Ta demande n'a pas été acceptée. Si c'est une erreur, contacte l'administrateur de Yéex Ñàkk.</p>
+            <p className="muted">Ta demande n'a pas été acceptée. Si c'est une erreur, contacte l'administrateur de {shopName()}.</p>
           </>
         ) : (
           <>

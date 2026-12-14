@@ -7,6 +7,7 @@ import { homeFor, useAuth } from '../../lib/auth';
 import { isPending } from '../../lib/perms';
 import { ThemeSwitch } from '../../lib/theme';
 import { ClientNotifPrompt } from '../../components/ClientNotifPrompt';
+import { BrandLogo } from '../../components/BrandLogo';
 
 export function PublicLayout({ children }: { children: ReactNode }) {
   const s = useSettings();
@@ -18,7 +19,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
     <div className="pub">
       <header className="pub-head">
         <div className="wrap">
-          <Link to="/" aria-label={`Accueil ${s.shop_name}`}><img src="/logo-blanc.svg" alt={s.shop_name} /></Link>
+          <Link to="/" aria-label={`Accueil ${s.shop_name}`}><BrandLogo /></Link>
           <div className="pub-actions">
             {staffHome && <Link className="pub-staff" to={staffHome} title="Retour à l'espace équipe"><Icon name="shield" size={18} /> <span>Mon espace</span></Link>}
             <ThemeSwitch />
@@ -31,9 +32,9 @@ export function PublicLayout({ children }: { children: ReactNode }) {
       <footer className="pub-foot">
         <div className="wrap foot-grid">
           <div className="foot-brand">
-            <img src="/logo-blanc.svg" alt={s.shop_name} />
-            <p className="foot-slogan">Qui tarde, perd.</p>
-            <p>Ventes flash chaque jour, livrées chez toi. {s.address}.</p>
+            <BrandLogo />
+            <p className="foot-slogan">{s.slogan}</p>
+            <p>{s.about} {s.address}.</p>
           </div>
           <div className="foot-col">
             <h3>Besoin d'aide ?</h3>
@@ -62,7 +63,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
             )}
           </div>
         </div>
-        <div className="wrap foot-bottom">© {new Date().getFullYear()} {s.shop_name} · Ventes flash à Dakar · <Link className="foot-admin" to="/connexion">Admin</Link></div>
+        <div className="wrap foot-bottom">© {new Date().getFullYear()} {s.shop_name} · {s.tagline} · <Link className="foot-admin" to="/connexion">Admin</Link></div>
       </footer>
     </div>
   );

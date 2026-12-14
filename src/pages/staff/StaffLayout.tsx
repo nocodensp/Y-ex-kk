@@ -7,6 +7,7 @@ import { errorMessage } from '../../lib/supabase';
 import { Icon } from '../../components/ui';
 import { applyTheme, currentTheme, ThemeSwitch, THEMES, type Theme } from '../../lib/theme';
 import { StaffBell } from '../../components/StaffBell';
+import { BrandLogo } from '../../components/BrandLogo';
 
 /** Protège une page de l'équipe selon les droits, et n'affiche dans le menu que ce que la personne peut ouvrir. */
 export function StaffLayout({ need, children }: { need: Perm; children: ReactNode }) {
@@ -50,7 +51,7 @@ export function StaffLayout({ need, children }: { need: Perm; children: ReactNod
     <div className="app">
       <header className="topbar">
         <div className="wrap">
-          <img src="/logo-blanc.svg" alt="Yéex Ñàkk" />
+          <BrandLogo />
           {/* grand écran : tout est affiché ; petit écran : seule la cloche reste, le reste passe dans le menu */}
           <div className="who top-wide"><b>{profile.full_name || 'Équipe'}</b>{profile.is_owner ? 'Administrateur principal' : ROLE_LABEL[profile.role]}</div>
           <Link className="icon-btn staff-shop-btn top-wide" to="/" style={{ background: 'rgba(255,255,255,.12)', color: '#fff' }} aria-label="Voir la boutique" title="Voir la boutique">

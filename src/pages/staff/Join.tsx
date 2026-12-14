@@ -3,6 +3,8 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { supabase, errorMessage, type Profile } from '../../lib/supabase';
 import { homeFor, useAuth } from '../../lib/auth';
 import { PasswordInput } from '../../components/ui';
+import { BrandLogo } from '../../components/BrandLogo';
+import { shopName } from '../../lib/settings';
 
 const ROLE: Record<string, string> = { admin: 'administrateur', agent: 'téléconseiller', livreur: 'livreur' };
 
@@ -50,7 +52,7 @@ export default function Join() {
   return (
     <div className="auth">
       <form className="box" onSubmit={submit}>
-        <div className="logo"><img src="/logo-blanc.svg" alt="Yéex Ñàkk" /></div>
+        <div className="logo"><BrandLogo /></div>
         {info === undefined ? <p className="muted">Vérification de l'invitation…</p>
           : !info || !info.valid ? (
             <>
@@ -60,7 +62,7 @@ export default function Join() {
           ) : (
             <>
               <h1 style={{ fontSize: 22, fontStyle: 'italic', fontWeight: 800 }}>Bienvenue dans l'équipe</h1>
-              <p className="small muted">Tu rejoins Yéex Ñàkk en tant que <b>{ROLE[info.role]}</b>.</p>
+              <p className="small muted">Tu rejoins {shopName()} en tant que <b>{ROLE[info.role]}</b>.</p>
               <p className="small muted">Une fois ton compte créé, l'administrateur devra <b>valider ton accès</b> avant que tu puisses commencer.</p>
               <label className="field"><span>Prénom et nom</span>
                 <input className="input" value={name} onChange={(e) => setName(e.target.value)} required autoComplete="name" />

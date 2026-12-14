@@ -4,6 +4,7 @@ import { useOrders } from '../../lib/useOrders';
 import { fcfa, itemsLabel, minutesSince, phone as fmtPhone, startOfToday, telLink, timeAgo, waLink } from '../../lib/format';
 import { useAuth } from '../../lib/auth';
 import { Empty, Icon, Modal, Spinner, StatusPill } from '../../components/ui';
+import { shopName } from '../../lib/settings';
 
 const CANCEL_REASONS = ['A changé d\'avis', 'Trop cher', 'Commande en double', 'Faux numéro', 'Ne livre pas dans sa zone', 'Autre'];
 
@@ -201,7 +202,7 @@ function CallCard({ o, zones, members, me, onDone }: { o: Order; zones: Zone[]; 
       <>
       <div className="actions">
         <a className="btn btn-primary" href={telLink(o.customer_phone)}><Icon name="phone" /> {fmtPhone(o.customer_phone)}</a>
-        <a className="btn btn-soft" href={waLink(o.customer_phone, `Bonjour ${o.customer_name}, c'est Yéex Ñàkk pour votre commande ${o.ref} (${o.product_name}).`)} target="_blank" rel="noreferrer"><Icon name="wa" /> WhatsApp</a>
+        <a className="btn btn-soft" href={waLink(o.customer_phone, `Bonjour ${o.customer_name}, c'est ${shopName()} pour votre commande ${o.ref} (${o.product_name}).`)} target="_blank" rel="noreferrer"><Icon name="wa" /> WhatsApp</a>
       </div>
       <div className="actions">
         <button className="btn btn-ok" onClick={() => setMode('confirm')} disabled={busy}><Icon name="check" /> Confirmée</button>

@@ -3,6 +3,8 @@ import type { Product } from '../lib/supabase';
 import { fcfa, publicOrigin } from '../lib/format';
 import { Icon, Modal } from './ui';
 import { ModalFoot, ModalHead, Note, Tabs } from './kit';
+import { shopBrand, shopName } from '../lib/settings';
+import { mix } from '../lib/brand';
 
 type Channel = 'wa' | 'fb' | 'tt';
 const CH: Record<Channel, string> = { wa: 'WhatsApp', fb: 'Facebook / Instagram', tt: 'TikTok' };
@@ -40,7 +42,7 @@ export function KitPub({ p, onClose }: { p: Product; onClose: () => void }) {
     const cv = canvas.current; if (!cv) return;
     const ctx = cv.getContext('2d')!; const S = 1080;
     const draw = (img: HTMLImageElement | null) => {
-      const g = ctx.createLinearGradient(0, 0, S, S); g.addColorStop(0, '#4A0B73'); g.addColorStop(1, '#2A0545');
+      const g = ctx.createLinearGradient(0, 0, S, S); const B = shopBrand(); g.addColorStop(0, B.primary); g.addColorStop(1, mix(B.primary, '#000000', 0.55));
       ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
       if (img) {
         const box = 760, x0 = (S - box) / 2, y0 = 110;
@@ -50,19 +52,19 @@ export function KitPub({ p, onClose }: { p: Product; onClose: () => void }) {
         ctx.drawImage(img, x0 + (box - img.width * r) / 2, y0 + (box * 0.78 - img.height * r) / 2, img.width * r, img.height * r);
         ctx.restore();
       }
-      ctx.fillStyle = '#FFC107'; ctx.font = '800 44px Poppins, Arial, sans-serif'; ctx.textAlign = 'left';
+      ctx.fillStyle = B.flash; ctx.font = '800 44px Poppins, Arial, sans-serif'; ctx.textAlign = 'left';
       ctx.fillText('⚡ VENTE FLASH', 60, 78);
-      ctx.textAlign = 'right'; ctx.fillStyle = '#fff'; ctx.font = '700 36px Poppins, Arial, sans-serif'; ctx.fillText('Yéex Ñàkk', S - 60, 76);
+      ctx.textAlign = 'right'; ctx.fillStyle = '#fff'; ctx.font = '700 36px Poppins, Arial, sans-serif'; ctx.fillText(shopName(), S - 60, 76);
       ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = '800 54px Poppins, Arial, sans-serif';
       wrap(ctx, p.name, S - 140).forEach((l, i) => ctx.fillText(l, S / 2, 780 + i * 62));
       const y = 905;
-      ctx.font = '900 84px Poppins, Arial, sans-serif'; ctx.fillStyle = '#FF7A00'; ctx.fillText(fcfa(p.price), S / 2, y);
+      ctx.font = '900 84px Poppins, Arial, sans-serif'; ctx.fillStyle = B.accent; ctx.fillText(fcfa(p.price), S / 2, y);
       if (p.old_price && p.old_price > p.price) {
-        ctx.font = '600 40px Poppins, Arial, sans-serif'; ctx.fillStyle = '#E4D7FF';
+        ctx.font = '600 40px Poppins, Arial, sans-serif'; ctx.fillStyle = mix(B.primary, '#FFFFFF', 0.12);
         const old = fcfa(p.old_price); const w = ctx.measureText(old).width; ctx.fillText(old, S / 2, y + 52);
         ctx.fillRect(S / 2 - w / 2, y + 38, w, 4);
         const pct = `-${Math.round((1 - p.price / p.old_price) * 100)}%`;
-        ctx.fillStyle = '#FF5A1F'; ctx.beginPath(); ctx.arc(S - 150, 200, 90, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = B.accent2; ctx.beginPath(); ctx.arc(S - 150, 200, 90, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#fff'; ctx.font = '900 56px Poppins, Arial, sans-serif'; ctx.fillText(pct, S - 150, 220);
       }
       ctx.fillStyle = 'rgba(255,255,255,.14)'; ctx.fillRect(0, S - 90, S, 90);

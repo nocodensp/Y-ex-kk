@@ -8,6 +8,7 @@ import { useAuth } from '../../lib/auth';
 import { ALL_DASH, can, type DashPerm } from '../../lib/perms';
 import { EMPTY_STORE_ANALYTICS, loadStoreAnalytics, type StoreAnalytics } from '../../lib/storeAnalytics';
 import { useLiveRefresh } from '../../lib/useLiveRefresh';
+import { shopName } from '../../lib/settings';
 
 const localDayKey = (date: Date) => `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
 const shortMoney = (n: number) => n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)} M` : n >= 1_000 ? `${Math.round(n / 1_000)} k` : String(n);
@@ -420,7 +421,7 @@ function InstallStats() {
   return (
     <section className="dashboard-insights install-insights">
       <div className="dashboard-insights-head">
-        <div><h2>Installations de l’application</h2><p className="muted small">Appareils où Yéex Ñàkk est installée · données anonymes</p></div>
+        <div><h2>Installations de l’application</h2><p className="muted small">Appareils où {shopName()} est installée · données anonymes</p></div>
         <span className="audience-updated">Actualisation automatique · 1 min</span>
       </div>
       {err && <div className="audience-error">Chiffres indisponibles. Vérifie que la migration Supabase 0015 est appliquée.</div>}

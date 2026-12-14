@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { syncThemeColor } from './brand';
 
 export type Theme = 'clair' | 'gris' | 'sombre';
 export const THEMES: { key: Theme; label: string; help: string; color: string }[] = [
@@ -16,7 +17,7 @@ export function applyTheme(t: Theme) {
   const root = document.documentElement;
   if (t === 'clair') delete root.dataset.theme; else root.dataset.theme = t;
   try { localStorage.setItem('yn-theme', t); } catch { /* */ }
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEMES.find((x) => x.key === t)!.color);
+  syncThemeColor();
 }
 
 /** Bouton « Thème » de la barre du haut : ouvre un petit menu avec les 3 thèmes ; le choix reste sur l'appareil */

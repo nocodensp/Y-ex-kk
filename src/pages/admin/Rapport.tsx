@@ -4,6 +4,7 @@ import { Icon } from '../../components/ui';
 import { EmptyState, Note, PageHeader, Panel, Stat, Stats } from '../../components/kit';
 import { useCostData } from '../../lib/useCosts';
 import type { Order } from '../../lib/supabase';
+import { shopName } from '../../lib/settings';
 
 const DAY = 86_400_000;
 const monday = (d: Date) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
@@ -53,7 +54,7 @@ export default function Rapport() {
   const pct = (x: number | null) => (x === null ? '—' : `${Math.round(x * 100)} %`);
   const label = offset === 0 ? 'Cette semaine (en cours)' : offset === 1 ? 'Semaine dernière' : `Il y a ${offset} semaines`;
   const share = [
-    `📊 Rapport Yéex Ñàkk — semaine du ${fmt(start)} au ${fmt(new Date(end.getTime() - DAY))}`,
+    `📊 Rapport ${shopName()} — semaine du ${fmt(start)} au ${fmt(new Date(end.getTime() - DAY))}`,
     `Commandes : ${cur.orders} · livrées : ${cur.delivered}`,
     `Ventes livrées : ${fcfa(cur.sales)}`,
     cur.marginKnown ? `Marge brute : ${fcfa(cur.margin)}` : '',

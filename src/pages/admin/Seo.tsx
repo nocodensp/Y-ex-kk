@@ -6,6 +6,7 @@ import { scoreOf, type SeoResult } from '../../lib/seoScore';
 import { SeoBadge, SeoScorePanel } from '../../components/SeoScore';
 import { Empty, Icon, Modal, Spinner } from '../../components/ui';
 import { useLiveRefresh } from '../../lib/useLiveRefresh';
+import { shopName } from '../../lib/settings';
 
 interface Stat { day: string; clicks: number; impressions: number; ctr: number; position: number }
 interface PageStat extends Stat { page: string }
@@ -262,7 +263,7 @@ function Queries({ queries }: { queries: Query[] }) {
   const list = agg.filter((r) => !q || r.query.includes(q.toLowerCase()));
   return (
     <div className="card stack">
-      <p className="small muted" style={{ margin: 0 }}>Ce que les gens ont tapé sur Google avant de voir Yéex Ñàkk (28 derniers jours). Une position de 1 à 10 = première page de Google. Ces mots sont d’excellents mots-clés pour tes fiches.</p>
+      <p className="small muted" style={{ margin: 0 }}>Ce que les gens ont tapé sur Google avant de voir {shopName()} (28 derniers jours). Une position de 1 à 10 = première page de Google. Ces mots sont d’excellents mots-clés pour tes fiches.</p>
       <input className="input" placeholder="Filtrer les recherches…" value={q} onChange={(e) => setQ(e.target.value)} />
       {!list.length ? <Empty title="Pas encore de recherches">Elles apparaissent quand Google commence à montrer tes pages, en général après une à deux semaines.</Empty> : (
         <div className="tablewrap"><table className="t rt">
@@ -319,7 +320,7 @@ function AuthorityTab({ lastAuth, competitors, connected, onChange, goConnect }:
   const [edit, setEdit] = useState<Competitor | null>(null);
   const [del, setDel] = useState<Competitor | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const rows = [{ domain: 'yeexnakk.com', label: 'Yéex Ñàkk (toi)', me: true }, ...competitors.map((c) => ({ domain: c.domain, label: c.label || c.domain, me: false }))]
+  const rows = [{ domain: 'yeexnakk.com', label: `${shopName()} (toi)`, me: true }, ...competitors.map((c) => ({ domain: c.domain, label: c.label || c.domain, me: false }))]
     .map((r) => { const h = lastAuth.get(r.domain) ?? []; return { ...r, last: h.at(-1), first: h[0] }; })
     .sort((a, b) => (b.last?.score ?? -1) - (a.last?.score ?? -1));
   const clean = (d: string) => d.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '');

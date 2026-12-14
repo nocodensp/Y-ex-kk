@@ -3,6 +3,7 @@ import { Navigate } from 'react-router-dom';
 import { supabase, errorMessage } from '../../lib/supabase';
 import { homeFor, useAuth } from '../../lib/auth';
 import { PasswordInput } from '../../components/ui';
+import { BrandLogo } from '../../components/BrandLogo';
 
 /** Connexion de l'équipe. Si aucun administrateur n'existe encore, propose de créer le premier compte. */
 export default function Login() {
@@ -50,7 +51,7 @@ export default function Login() {
   return (
     <div className="auth">
       <form className="box" onSubmit={submit}>
-        <div className="logo"><img src="/logo-blanc.svg" alt="Yéex Ñàkk" /></div>
+        <div className="logo"><BrandLogo /></div>
         {noProfile ? (
           <>
             <h1 style={{ fontSize: 20 }}>Compte sans accès</h1>

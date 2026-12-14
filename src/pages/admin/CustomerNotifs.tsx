@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { supabase, errorMessage } from '../../lib/supabase';
 import { clientPushState, deviceId, enableClientPush, type ClientPush } from '../../lib/device';
 import { Modal } from '../../components/ui';
+import { shopName } from '../../lib/settings';
 
 interface Tpl { on: boolean; title: string; body: string }
 interface Config {
@@ -19,7 +20,7 @@ interface Notif {
 }
 
 const DEFAULT: Config = {
-  nouveau: { on: true, title: 'Nouveau chez Yéex Ñàkk', body: '{produit} vient d\'arriver à {prix}. Les premiers servis !' },
+  nouveau: { on: true, title: `Nouveau chez ${shopName()}`, body: '{produit} vient d\'arriver à {prix}. Les premiers servis !' },
   arrivee: { on: true, title: 'Ta réservation est arrivée', body: '{produit} est disponible. On t\'appelle très vite pour la livraison.' },
   promo: { on: true, min_pct: 50, title: '−{reduction} % sur {produit}', body: 'Maintenant {prix} au lieu de {ancien_prix}. Qui tarde, perd !' },
   fin_flash: { on: false, hours: 2, title: 'Plus que {heures} h !', body: 'La vente flash sur {produit} se termine bientôt. Profites-en avant la fin.' },

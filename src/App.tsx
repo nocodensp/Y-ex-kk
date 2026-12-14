@@ -27,6 +27,7 @@ import Rapport from './pages/admin/Rapport';
 import Rentabilite from './pages/admin/Rentabilite';
 import { useStaffNoindex } from './lib/seo';
 import { Apercu } from './pages/dev/Apercu';
+import { ShopSettings } from './pages/admin/Boutique';
 
 function SeoGuard() { useStaffNoindex(); return null; }
 
@@ -73,7 +74,7 @@ export default function App() {
             <Route path="/admin/clients" element={<StaffLayout need="commandes"><ClientsRisque /></StaffLayout>} />
             <Route path="/admin/rapport" element={<StaffLayout need="analyses"><Rapport /></StaffLayout>} />
             <Route path="/admin/rentabilite" element={<StaffLayout need="analyses"><Rentabilite /></StaffLayout>} />
-            {import.meta.env.DEV && ([['tendances', <Tendances />], ['abonnement', <Abonnement />], ['fournisseurs', <Fournisseurs />], ['marges', <Marges />], ['clients', <ClientsRisque />], ['rapport', <Rapport />], ['rentabilite', <Rentabilite />]] as const).map(([k, el]) =>
+            {import.meta.env.DEV && ([['tendances', <Tendances />], ['abonnement', <Abonnement />], ['fournisseurs', <Fournisseurs />], ['marges', <Marges />], ['clients', <ClientsRisque />], ['rapport', <Rapport />], ['rentabilite', <Rentabilite />], ['boutique', <ShopSettings />]] as const).map(([k, el]) =>
               <Route key={k} path={`/apercu/${k}`} element={<Apercu>{el}</Apercu>} />)}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

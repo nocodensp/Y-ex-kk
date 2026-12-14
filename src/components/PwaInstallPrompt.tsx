@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { isAndroid, isInstalled, isIos, isMobile, registerDevice } from '../lib/device';
+import { shopName } from '../lib/settings';
 
 interface InstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -51,7 +52,7 @@ export function InstallSteps() {
         <li>Ouvre cette page dans <b>Safari</b> (pas dans Facebook ou WhatsApp).</li>
         <li>Touche le bouton <b>Partager</b> <span className="guide-ico" aria-hidden="true">⬆︎</span> en bas de l'écran.</li>
         <li>Choisis <b>« Sur l'écran d'accueil »</b>, puis <b>Ajouter</b>.</li>
-        <li>Ouvre <b>Yéex Ñàkk</b> depuis sa nouvelle icône.</li>
+        <li>Ouvre <b>{shopName()}</b> depuis sa nouvelle icône.</li>
       </ol>
     );
   }
@@ -61,14 +62,14 @@ export function InstallSteps() {
         <li>Ouvre cette page dans <b>Chrome</b> (pas dans Facebook ou WhatsApp).</li>
         <li>Touche le menu <b>⋮</b> en haut à droite.</li>
         <li>Choisis <b>« Installer l'application »</b> ou <b>« Ajouter à l'écran d'accueil »</b>.</li>
-        <li>Ouvre <b>Yéex Ñàkk</b> depuis sa nouvelle icône.</li>
+        <li>Ouvre <b>{shopName()}</b> depuis sa nouvelle icône.</li>
       </ol>
     );
   }
   return (
     <ol className="guide-steps">
       <li>Dans <b>Chrome</b> ou <b>Edge</b>, clique sur l'icône <b>Installer</b> à droite de la barre d'adresse.</li>
-      <li>Ou ouvre le menu du navigateur et choisis <b>« Installer Yéex Ñàkk »</b>.</li>
+      <li>Ou ouvre le menu du navigateur et choisis <b>« Installer {shopName()} »</b>.</li>
     </ol>
   );
 }
@@ -123,11 +124,11 @@ export function PwaInstallPrompt() {
   }
 
   return (
-    <aside className={`pwa-install ${isMobile() ? 'is-mobile' : ''}`} role="region" aria-label="Installer Yéex Ñàkk">
+    <aside className={`pwa-install ${isMobile() ? 'is-mobile' : ''}`} role="region" aria-label={`Installer ${shopName()}`}>
       <div className="pwa-install__top">
         <img src="/icons/icon-192.png" alt="" className="pwa-install__icon" />
         <div className="pwa-install__copy">
-          <b>Installe l'application Yéex Ñàkk</b>
+          <b>Installe l'application {shopName()}</b>
           <span>Gratuit, 2 secondes. Les ventes flash en un clic et les alertes promos sur ton téléphone.</span>
         </div>
         <button className="pwa-install__close" onClick={close} aria-label="Plus tard">×</button>

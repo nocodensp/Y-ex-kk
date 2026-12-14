@@ -5,7 +5,7 @@ import { fcfa, normalizePhone, phone as fmtPhone, waLink } from '../../lib/forma
 import { setSeo, snippet } from '../../lib/seo';
 import { Countdown, FlashBadge, Icon, Modal, StockMeter } from '../../components/ui';
 import { PublicLayout } from './PublicLayout';
-import { useSettings } from '../../lib/settings';
+import { useSettings, shopName } from '../../lib/settings';
 import { toEmbed } from '../../lib/video';
 import { arrivalText, freeItemsFor, offerOf } from '../../lib/price';
 import { isNetworkError, OUTBOX_RESULT, queueOrder, registerOrderBackgroundSync, signalOutboxChanged, type OrderPayload, type SentOrder } from '../../lib/offlineOrders';
@@ -46,7 +46,7 @@ export default function ProductPage() {
       setProduct(prod); setZones([...z].sort((a, b) => a.sort_order - b.sort_order)); setState('ready');
       const price = prod.flash_ends_at && new Date(prod.flash_ends_at) < new Date() && prod.flash_end_action === 'prix_normal' && prod.old_price ? prod.old_price : prod.price;
       const pct = price === prod.price && prod.old_price && prod.old_price > prod.price && !(prod.flash_ends_at && new Date(prod.flash_ends_at) < new Date()) ? Math.round((1 - prod.price / prod.old_price) * 100) : 0;
-      setSeo({ title: `${prod.name} à ${fcfa(price)}${pct ? ` (−${pct} %)` : ''} — Dakar | Yéex Ñàkk`, description: snippet(`${prod.name} à ${fcfa(price)}. ${prod.description} Livraison en 24 h à Dakar, paiement à la livraison.`), path: `/p/${prod.slug}` });
+      setSeo({ title: `${prod.name} à ${fcfa(price)}${pct ? ` (−${pct} %)` : ''} — Dakar | ${shopName()}`, description: snippet(`${prod.name} à ${fcfa(price)}. ${prod.description} Livraison en 24 h à Dakar, paiement à la livraison.`), path: `/p/${prod.slug}` });
     };
     // 1) affichage immédiat depuis le téléphone ; 2) la base n'est consultée que si les données ont vieilli
     const load = async (force = false) => {
@@ -210,7 +210,7 @@ export default function ProductPage() {
                 ? <p>Ta commande est <b>réservée</b>. Dès que le produit arrive ({arrivalText(product).toLowerCase()}), on t'appelle au <b>{fmtPhone(normalizePhone(form.phone) ?? form.phone)}</b> pour organiser la livraison. Les réservations sont servies dans l'ordre.</p>
                 : <p>On t'appelle dans les <b>30 minutes</b> au <b>{fmtPhone(normalizePhone(form.phone) ?? form.phone)}</b> pour confirmer ta commande.</p>}
               <p className="muted">Rien à payer maintenant. Tu paieras <b>{fcfa(done.total)}</b> au livreur, en espèces, Wave ou Orange Money.</p>
-              {settings.whatsapp && <a className="btn btn-ok btn-block" href={waLink(settings.whatsapp, `Bonjour Yéex Ñàkk, je viens de passer la ${done.preorder ? 'réservation' : 'commande'} ${done.ref} (${product.name}).`)} target="_blank" rel="noreferrer">
+              {settings.whatsapp && <a className="btn btn-ok btn-block" href={waLink(settings.whatsapp, `Bonjour ${shopName()}, je viens de passer la ${done.preorder ? 'réservation' : 'commande'} ${done.ref} (${product.name}).`)} target="_blank" rel="noreferrer">
                 <Icon name="wa" /> Écrire sur WhatsApp
               </a>}
               <Link className="btn btn-ghost btn-block" to="/">Voir les autres offres</Link>

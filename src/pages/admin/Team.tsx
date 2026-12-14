@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { supabase, errorMessage, type Order, type Profile, type Role, type Zone } from '../../lib/supabase';
 import { useAuth } from '../../lib/auth';
 import { ALL_DASH, DASH_BLOCKS, DASH_GROUPS, isPending, PERMS, ROLE_LABEL, ROLE_PRESET, type Perm } from '../../lib/perms';
-import { fcfa, normalizePhone, phone as fmtPhone, publicOrigin, startOfToday, waLink } from '../../lib/format';
-import { loadSettings, useSettings } from '../../lib/settings';
+import { fcfa, phone as fmtPhone, publicOrigin, startOfToday, waLink } from '../../lib/format';
 import { Icon, Modal } from '../../components/ui';
 import { CustomerNotifs } from './CustomerNotifs';
+import { ShopSettings } from './Boutique';
 import { useLiveRefresh } from '../../lib/useLiveRefresh';
+import { shopName } from '../../lib/settings';
 
 interface Invitation {
   token: string; role: Role; full_name: string; permissions: string[]; zone_ids: string[];
@@ -269,7 +270,7 @@ function InvitationsList({ invites, nameOf, zones, isOwner, onChange, onNew }: {
                 <p className="small muted">Expire à {new Date(i.expires_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} (dans {Math.max(1, Math.ceil((new Date(i.expires_at).getTime() - now.getTime()) / 60000))} min)</p>
                 <div className="row">
                   <button className="btn btn-soft btn-sm" onClick={async () => { try { await navigator.clipboard.writeText(inviteUrl(i.token)); setCopied(i.token); } catch { /* */ } }}><Icon name="copy" size={16} /> {copied === i.token ? 'Copié' : 'Copier le lien'}</button>
-                  <a className="btn btn-ok btn-sm" href={`https://wa.me/?text=${encodeURIComponent(`Bienvenue dans l'équipe Yéex Ñàkk ! Crée ton accès ici : ${inviteUrl(i.token)}`)}`} target="_blank" rel="noreferrer"><Icon name="wa" size={16} /> WhatsApp</a>
+                  <a className="btn btn-ok btn-sm" href={`https://wa.me/?text=${encodeURIComponent(`Bienvenue dans l'équipe ${shopName()} ! Crée ton accès ici : ${inviteUrl(i.token)}`)}`} target="_blank" rel="noreferrer"><Icon name="wa" size={16} /> WhatsApp</a>
                   <button className="btn btn-ghost btn-sm" onClick={() => setEditing(i)}>Modifier</button>
                   <button className="btn btn-ko btn-sm" onClick={() => setConfirming(i.token)}>Supprimer l'invitation</button>
                 </div>
@@ -309,57 +310,6 @@ function EditInvitation({ inv, zones, isOwner, onClose, onSaved }: { inv: Invita
       <button className="btn btn-primary btn-block" onClick={save} disabled={busy}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>
       <button className="btn btn-ghost btn-block" onClick={onClose}>Annuler</button>
     </Modal>
-  );
-}
-
-function ShopSettings() {
-  const s = useSettings();
-  const [name, setName] = useState(s.shop_name);
-  const [wa, setWa] = useState(s.whatsapp ?? '');
-  const [hours, setHours] = useState(s.call_hours);
-  const [promise, setPromise] = useState(s.delivery_promise);
-  const [callPhone, setCallPhone] = useState(s.call_phone ?? '');
-  const [address, setAddress] = useState(s.address);
-  const [fb, setFb] = useState(s.facebook_url ?? '');
-  const [tk, setTk] = useState(s.tiktok_url ?? '');
-  const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
-  useEffect(() => { setName(s.shop_name); setWa(s.whatsapp ?? ''); setHours(s.call_hours); setPromise(s.delivery_promise); setCallPhone(s.call_phone ?? ''); setAddress(s.address); setFb(s.facebook_url ?? ''); setTk(s.tiktok_url ?? ''); }, [s]);
-
-  async function save(e: FormEvent) {
-    e.preventDefault();
-    setMsg(null);
-    const w = wa.trim() ? normalizePhone(wa) : null;
-    if (wa.trim() && !w) { setMsg({ ok: false, t: 'Numéro WhatsApp sénégalais attendu : 77 123 45 67.' }); return; }
-    const c = callPhone.trim() ? normalizePhone(callPhone) : null;
-    if (callPhone.trim() && !c) { setMsg({ ok: false, t: 'Numéro à appeler : numéro sénégalais attendu, ex. 77 123 45 67.' }); return; }
-    const url = (v: string) => { const x = v.trim(); return !x ? null : /^https?:\/\//i.test(x) ? x : `https://${x}`; };
-    const { error } = await supabase.from('settings').update({ shop_name: name.trim(), whatsapp: w, call_hours: hours.trim(), delivery_promise: promise.trim(),
-      call_phone: c, address: address.trim(), facebook_url: url(fb), tiktok_url: url(tk) }).eq('id', 1);
-    if (error) { setMsg({ ok: false, t: errorMessage(error) }); return; }
-    await loadSettings(true);
-    setMsg({ ok: true, t: 'Enregistré. La boutique affiche déjà ces informations.' });
-  }
-
-  return (
-    <form className="card stack" onSubmit={save} style={{ maxWidth: 640 }}>
-      <h2 style={{ fontSize: 20 }}>Informations de la boutique</h2>
-      <label className="field"><span>Nom de la boutique</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></label>
-      <label className="field"><span>Numéro WhatsApp de la boutique</span>
-        <input className="input" value={wa} onChange={(e) => setWa(e.target.value)} inputMode="tel" placeholder="77 123 45 67" />
-        <small>Affiché sur la boutique et après chaque commande pour que le client t'écrive.</small>
-      </label>
-      <label className="field"><span>Numéro à appeler (service client)</span>
-        <input className="input" value={callPhone} onChange={(e) => setCallPhone(e.target.value)} inputMode="tel" placeholder="Laisse vide pour utiliser le numéro WhatsApp" />
-        <small>Affiché en bas de la boutique : « Besoin d'aide ? Appelle-nous ».</small>
-      </label>
-      <label className="field"><span>Adresse ou zone couverte</span><input className="input" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Dakar, Sénégal" /></label>
-      <label className="field"><span>Page Facebook (facultatif)</span><input className="input" value={fb} onChange={(e) => setFb(e.target.value)} placeholder="facebook.com/yeexnakk" /></label>
-      <label className="field"><span>Compte TikTok (facultatif)</span><input className="input" value={tk} onChange={(e) => setTk(e.target.value)} placeholder="tiktok.com/@yeexnakk" /></label>
-      <label className="field"><span>Horaires d'appel</span><input className="input" value={hours} onChange={(e) => setHours(e.target.value)} /></label>
-      <label className="field"><span>Promesse de livraison</span><input className="input" value={promise} onChange={(e) => setPromise(e.target.value)} /></label>
-      {msg && <div className={`alert ${msg.ok ? 'alert-ok' : 'alert-ko'}`}>{msg.t}</div>}
-      <button className="btn btn-primary">Enregistrer</button>
-    </form>
   );
 }
 
@@ -484,7 +434,7 @@ function Invite({ zones, isOwner, onClose }: { zones: Zone[]; isOwner: boolean; 
             <input className="input" readOnly value={link} onFocus={(e) => e.target.select()} />
             <button className="btn btn-primary btn-sm" onClick={async () => { try { await navigator.clipboard.writeText(link); setCopied(true); } catch { /* sélection manuelle */ } }}>{copied ? 'Copié' : 'Copier'}</button>
           </div>
-          <a className="btn btn-ok btn-block" href={`https://wa.me/?text=${encodeURIComponent(`Bienvenue dans l'équipe Yéex Ñàkk ! Crée ton accès ici : ${link}`)}`} target="_blank" rel="noreferrer"><Icon name="wa" /> Envoyer par WhatsApp</a>
+          <a className="btn btn-ok btn-block" href={`https://wa.me/?text=${encodeURIComponent(`Bienvenue dans l'équipe ${shopName()} ! Crée ton accès ici : ${link}`)}`} target="_blank" rel="noreferrer"><Icon name="wa" /> Envoyer par WhatsApp</a>
         </>
       )}
       <button className="btn btn-ghost btn-block" onClick={onClose}>Fermer</button>

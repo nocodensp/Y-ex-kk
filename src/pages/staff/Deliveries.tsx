@@ -4,6 +4,7 @@ import { useOrders } from '../../lib/useOrders';
 import { useAuth } from '../../lib/auth';
 import { fcfa, itemsLabel, PAYMENT_LABEL, phone as fmtPhone, startOfToday, telLink, waLink } from '../../lib/format';
 import { Empty, Icon, Modal, Spinner, StatusPill } from '../../components/ui';
+import { shopName } from '../../lib/settings';
 
 const FAIL_REASONS = ['Client injoignable', 'Client absent', 'Refus du produit', 'Pas d\'argent sur place', 'Reporté à plus tard', 'Adresse introuvable'];
 
@@ -147,7 +148,7 @@ function DeliveryCard({ o, onDone }: { o: Order; onDone: () => void }) {
       {o.message && <div className="msg">« {o.message} »</div>}
       <div className="actions">
         <a className="btn btn-primary" href={telLink(o.customer_phone)}><Icon name="phone" /> {fmtPhone(o.customer_phone)}</a>
-        <a className="btn btn-soft" href={waLink(o.customer_phone, `Bonjour ${o.customer_name}, c'est le livreur Yéex Ñàkk. J'arrive avec votre commande ${o.ref}.`)} target="_blank" rel="noreferrer"><Icon name="wa" /> WhatsApp</a>
+        <a className="btn btn-soft" href={waLink(o.customer_phone, `Bonjour ${o.customer_name}, c'est le livreur ${shopName()}. J'arrive avec votre commande ${o.ref}.`)} target="_blank" rel="noreferrer"><Icon name="wa" /> WhatsApp</a>
       </div>
       <div className="actions">
         {o.status === 'confirmee' && <button className="btn btn-soft" onClick={() => act('en_route')} disabled={busy}><Icon name="truck" /> En route</button>}

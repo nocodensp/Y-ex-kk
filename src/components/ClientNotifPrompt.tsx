@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { clientPushState, enableClientPush, isAndroid, isInstalled, isIos, type ClientPush } from '../lib/device';
 import { InstallSteps, promptInstall, useInstallAvailable } from './PwaInstallPrompt';
 import { Modal } from './ui';
+import { shopName } from '../lib/settings';
 
 const ASKED = 'yn-notif-asked';
 const AGAIN_AFTER = 2 * 24 * 3600_000; // la grande fenêtre revient tous les 2 jours tant que ce n'est pas activé
@@ -12,7 +13,7 @@ function UnblockSteps() {
     return (
       <ol className="guide-steps">
         <li>Ouvre les <b>Réglages</b> de l'iPhone.</li>
-        <li>Touche <b>Notifications</b>, puis <b>Yéex Ñàkk</b>.</li>
+        <li>Touche <b>Notifications</b>, puis <b>{shopName()}</b>.</li>
         <li>Active <b>« Autoriser les notifications »</b>.</li>
       </ol>
     );
@@ -20,7 +21,7 @@ function UnblockSteps() {
   if (isAndroid() && isInstalled()) {
     return (
       <ol className="guide-steps">
-        <li>Appuie longtemps sur l'icône <b>Yéex Ñàkk</b> de ton écran d'accueil.</li>
+        <li>Appuie longtemps sur l'icône <b>{shopName()}</b> de ton écran d'accueil.</li>
         <li>Touche <b>ⓘ Infos sur l'appli</b>, puis <b>Notifications</b>.</li>
         <li>Active <b>« Toutes les notifications »</b>, puis rouvre l'application.</li>
       </ol>

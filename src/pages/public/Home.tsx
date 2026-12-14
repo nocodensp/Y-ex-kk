@@ -10,6 +10,7 @@ import { arrivalText, offerOf } from '../../lib/price';
 import { productSearchScore } from '../../lib/categories';
 import { isFresh, markFresh, readCachedProducts, readLocal, replaceCachedProducts, TTL, writeLocal } from '../../lib/publicCatalogCache';
 import { trackStoreEvent, trackStoreSearch } from '../../lib/storeAnalytics';
+import { shopName, shopTagline } from '../../lib/settings';
 
 const leftOf = (p: Product) => p.stock - p.reserved;
 
@@ -26,8 +27,8 @@ export default function Home() {
   const link = (p: Product) => `/p/${p.slug}${src ? `?src=${encodeURIComponent(src)}` : ''}`;
 
   useEffect(() => {
-    if (cat) setSeo({ title: `${cat} à Dakar — ventes flash | Yéex Ñàkk`, description: `${cat} à prix cassés à Dakar. Livraison en 24 h, paiement à la livraison. Qui tarde, perd !`, path: `/?categorie=${encodeURIComponent(cat)}` });
-    else setSeo({ title: 'Yéex Ñàkk — Ventes flash à Dakar · Paiement à la livraison', description: 'Ventes flash chaque jour à Dakar : téléphones, électroménager, beauté, mode et plus à prix cassés. Livraison en 24 h, paiement à la livraison (espèces, Wave, Orange Money). Qui tarde, perd !', path: '/' });
+    if (cat) setSeo({ title: `${cat} à Dakar — ventes flash | ${shopName()}`, description: `${cat} à prix cassés à Dakar. Livraison en 24 h, paiement à la livraison. Qui tarde, perd !`, path: `/?categorie=${encodeURIComponent(cat)}` });
+    else setSeo({ title: `${shopName()} — ${shopTagline()} · Paiement à la livraison`, description: 'Ventes flash chaque jour à Dakar : téléphones, électroménager, beauté, mode et plus à prix cassés. Livraison en 24 h, paiement à la livraison (espèces, Wave, Orange Money). Qui tarde, perd !', path: '/' });
   }, [cat]);
 
   useEffect(() => {
