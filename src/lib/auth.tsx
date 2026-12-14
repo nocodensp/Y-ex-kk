@@ -39,7 +39,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const value: AuthState = {
     session, profile, loading,
-    refreshProfile: () => loadProfile(session),
+    // relit la session au moment de l'appel : la valeur capturée au rendu peut être périmée juste après une inscription
+    refreshProfile: async () => { const { data } = await supabase.auth.getSession(); setSession(data.session); await loadProfile(data.session); },
     signOut: async () => { await supabase.auth.signOut(); setProfile(null); },
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

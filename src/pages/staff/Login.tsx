@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
+import { INVITE_KEY } from './Join';
 import { supabase, errorMessage } from '../../lib/supabase';
 import { homeFor, useAuth } from '../../lib/auth';
 import { PasswordInput } from '../../components/ui';
@@ -15,6 +16,15 @@ export default function Login() {
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [inviteLink, setInviteLink] = useState('');
+  const nav = useNavigate();
+  const savedInvite = (() => { try { return localStorage.getItem(INVITE_KEY); } catch { return null; } })();
+
+  /** reprend une inscription interrompue : le lien d'invitation rattache ce compte à l'équipe */
+  function resumeInvite(raw: string) {
+    const t = raw.trim().match(/rejoindre\/([^/?#\s]+)/)?.[1] ?? raw.trim();
+    if (t) nav(`/rejoindre/${encodeURIComponent(t)}`);
+  }
 
   useEffect(() => {
     supabase.rpc('has_admin').then(({ data }) => {
@@ -55,7 +65,17 @@ export default function Login() {
         {noProfile ? (
           <>
             <h1 style={{ fontSize: 20 }}>Compte sans accès</h1>
-            <p className="muted">Ce compte n'a pas encore de rôle. Demande un lien d'invitation à l'administrateur.</p>
+            <p className="muted">Ce compte n'est rattaché à aucune équipe. Si tu t'es inscrit avec un lien d'invitation, termine ton inscription : tu auras les accès choisis par l'administrateur.</p>
+            {savedInvite ? (
+              <button type="button" className="btn btn-primary" onClick={() => resumeInvite(savedInvite)}>Terminer mon inscription</button>
+            ) : (
+              <>
+                <label className="field"><span>Lien d'invitation reçu</span>
+                  <input className="input" value={inviteLink} onChange={(e) => setInviteLink(e.target.value)} placeholder="https://yeexnakk.com/rejoindre/…" />
+                </label>
+                <button type="button" className="btn btn-primary" disabled={!inviteLink.trim()} onClick={() => resumeInvite(inviteLink)}>Terminer mon inscription</button>
+              </>
+            )}
             <button type="button" className="btn btn-ghost" onClick={signOut}>Se déconnecter</button>
           </>
         ) : (
