@@ -1605,3 +1605,33 @@ input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webki
 @media (max-width: 700px) { .dash-stats > .dstat:last-child:nth-child(odd):not(.dstat-wide) { grid-column: span 2; } }
 @media (max-width: 700px) { .dash-stats:has(> .dstat-wide) > .dstat:last-child:nth-child(even) { grid-column: span 2; } .dash-stats:has(> .dstat-wide) > .dstat:last-child:nth-child(odd):not(.dstat-wide) { grid-column: auto; } }
 .dash-todo.static:hover { transform: none; box-shadow: var(--shadow); }
+
+/* ================= iPhone ================= */
+/* liste des catégories du formulaire produit : de haut en bas, défilable */
+.cat-field { position: relative; }
+.cat-field-box { position: relative; }
+.cat-field-box .input { padding-right: 48px; }
+.cat-field-toggle { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 10px; background: transparent; color: var(--violet-txt); cursor: pointer; }
+.cat-field-toggle[aria-label^="Fermer"] svg { transform: rotate(180deg); }
+.cat-field-list { display: grid; gap: 2px; max-height: 232px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y;
+  padding: 6px; border: 1.5px solid var(--ligne); border-radius: 14px; background: var(--surface); box-shadow: 0 12px 28px rgba(30,10,50,.14); animation: sheetUp .15s ease; }
+.cat-field-list button { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: var(--encre); font: 600 15px var(--display); text-align: left; cursor: pointer; }
+.cat-field-list button:hover, .cat-field-list button:active { background: var(--surface-2); }
+.cat-field-list button.on { background: var(--lavande); color: var(--violet-txt); }
+.cat-field-new { color: var(--violet-txt) !important; justify-content: flex-start !important; border: 1.5px dashed var(--ligne) !important; margin-bottom: 4px; }
+.cat-field-empty { margin: 8px 12px; color: var(--lilas); font-size: 14px; }
+
+/* boutons de choix qui doivent tenir à l'écran (pas de défilement de côté) */
+.segmented.seg-fit { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); overflow: hidden; }
+.segmented.seg-fit button { white-space: normal; text-align: center; line-height: 1.2; min-height: 44px; }
+
+/* fenêtres : rien ne doit pouvoir glisser de côté */
+.overlay { overscroll-behavior: contain; }
+.modal, .product-editor-body, .bsheet, .cat-sheet, .cat-sheet-list { overflow-x: hidden; overscroll-behavior-x: none; }
+html, body { overflow-x: clip; }
+
+/* bandes qui défilent de côté : défilement fluide et au doigt sur iPhone */
+.segmented:not(.seg-fit), .filters-scroll, .dash-jump, .cat-chips, .cats, .thumbs, .nav, .tablewrap {
+  -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; touch-action: pan-x pan-y; }
+.segmented:not(.seg-fit) > *, .filters-scroll > *, .dash-jump > *, .cat-chips > *, .cats > *, .thumbs > * { flex-shrink: 0; touch-action: pan-x pan-y; }
+@media (hover: none) { .segmented button:active, .filters-scroll > *:active, .dash-jump > *:active, .cat-chips > *:active, .cats > *:active { transform: none; } }

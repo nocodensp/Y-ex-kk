@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { supabase, errorMessage, type Product } from '../../lib/supabase';
 import { fcfa, publicOrigin, slugify } from '../../lib/format';
 import { scoreOf, scoreProduct } from '../../lib/seoScore';
@@ -264,17 +264,13 @@ function Editor({ product, others, categories, onClose, onSaved }: { product: Pr
         <label className="field"><span>Nom du produit</span>
           <input className="input" value={name} onChange={(e) => { setName(e.target.value); if (!product) setSlug(slugify(e.target.value)); }} required placeholder="Ventilateur sur pied 16 pouces" />
         </label>
-        <label className="field"><span>Catégorie</span>
-          <input className="input" list="categories" value={category} onChange={(e) => setCategory(e.target.value)} placeholder="Électroménager" />
-          <datalist id="categories">{[...new Set([...categories, ...DEFAULT_CATEGORIES])].map((c) => <option key={c} value={c} />)}</datalist>
-          <small>Choisis une suggestion ou saisis une catégorie personnalisée. Le filtre client reprend les catégories qui ont des produits en ligne.</small>
-        </label>
+        <CategoryField value={category} onChange={setCategory} options={[...new Set([...categories, ...DEFAULT_CATEGORIES])]} />
         <label className="field"><span>Lien</span>
           <input className="input" value={slug} onChange={(e) => setSlug(slugify(e.target.value))} placeholder="ventilateur-16" />
           <small>yeexnakk…/p/{slug || '…'}</small>
         </label>
         <div className="field"><span>Disponibilité</span>
-          <div className="segmented" role="radiogroup" aria-label="Disponibilité">
+          <div className="segmented seg-fit" role="radiogroup" aria-label="Disponibilité">
             <button type="button" role="radio" aria-checked={availability === 'disponible'} className={availability === 'disponible' ? 'on' : ''} onClick={() => setAvailability('disponible')}>Disponible maintenant</button>
             <button type="button" role="radio" aria-checked={availability === 'bientot'} className={availability === 'bientot' ? 'on' : ''} onClick={() => setAvailability('bientot')}>Bientôt disponible</button>
           </div>
@@ -406,5 +402,49 @@ function Editor({ product, others, categories, onClose, onSaved }: { product: Pr
         </div>
       </form>
     </Modal>
+  );
+}
+
+/**
+ * Choix de la catégorie : une vraie liste qui se déroule de haut en bas.
+ * (Sur iPhone, une liste de suggestions classique s'affiche en bande horizontale au-dessus du clavier.)
+ */
+function CategoryField({ value, onChange, options }: { value: string; onChange: (v: string) => void; options: string[] }) {
+  const [open, setOpen] = useState(false);
+  const closeTimer = useRef<number | undefined>(undefined);
+  const q = value.trim().toLowerCase();
+  const sorted = [...options].sort((a, b) => a.localeCompare(b, 'fr'));
+  const list = q && !sorted.some((c) => c.toLowerCase() === q) ? sorted.filter((c) => c.toLowerCase().includes(q)) : sorted;
+  const isNew = q.length > 0 && !options.some((c) => c.toLowerCase() === q);
+  const pick = (c: string) => {
+    onChange(c); setOpen(false);
+    (document.activeElement as HTMLElement | null)?.blur?.();
+  };
+  const keep = () => window.clearTimeout(closeTimer.current);
+  return (
+    <div className="field cat-field">
+      <span id="cat-field-label">Catégorie</span>
+      <div className="cat-field-box">
+        <input className="input" role="combobox" aria-labelledby="cat-field-label" aria-expanded={open} aria-controls="cat-field-list" autoComplete="off" enterKeyHint="done"
+          value={value} placeholder="Choisis ou écris une catégorie"
+          onChange={(e) => { onChange(e.target.value); setOpen(true); }}
+          onFocus={() => { keep(); setOpen(true); }}
+          onBlur={() => { closeTimer.current = window.setTimeout(() => setOpen(false), 180); }} />
+        <button type="button" className="cat-field-toggle" aria-label={open ? 'Fermer la liste' : 'Voir toutes les catégories'}
+          onPointerDown={(e) => { e.preventDefault(); keep(); }} onClick={() => setOpen(!open)}><Icon name="down" size={18} /></button>
+      </div>
+      {open && (
+        <div className="cat-field-list" id="cat-field-list" role="listbox" aria-labelledby="cat-field-label" onPointerDown={keep}>
+          {isNew && <button type="button" className="cat-field-new" onPointerDown={(e) => e.preventDefault()} onClick={() => pick(value.trim())}><Icon name="plus" size={16} /> Créer « {value.trim()} »</button>}
+          {list.map((c) => (
+            <button type="button" role="option" aria-selected={c === value} key={c} className={c === value ? 'on' : ''} onPointerDown={(e) => e.preventDefault()} onClick={() => pick(c)}>
+              <span>{c}</span>{c === value && <Icon name="check" size={16} />}
+            </button>
+          ))}
+          {list.length === 0 && !isNew && <p className="cat-field-empty">Aucune catégorie.</p>}
+        </div>
+      )}
+      <small>Choisis dans la liste ou écris une nouvelle catégorie. Le filtre client reprend les catégories qui ont des produits en ligne.</small>
+    </div>
   );
 }

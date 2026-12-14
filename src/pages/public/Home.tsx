@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { supabase, type Banner, type Product } from '../../lib/supabase';
 import { fcfa } from '../../lib/format';
 import { setSeo } from '../../lib/seo';
-import { Countdown, FlashBadge, Icon } from '../../components/ui';
+import { Countdown, FlashBadge, Icon, lockPageScroll } from '../../components/ui';
 import { PublicLayout } from './PublicLayout';
 import { arrivalText, offerOf } from '../../lib/price';
 import { productSearchScore } from '../../lib/categories';
@@ -121,8 +121,8 @@ export default function Home() {
     if (!catOpen) return;
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setCatOpen(false); };
     document.addEventListener('keydown', esc);
-    document.body.style.overflow = 'hidden';
-    return () => { document.removeEventListener('keydown', esc); document.body.style.overflow = ''; };
+    const unlock = lockPageScroll();
+    return () => { document.removeEventListener('keydown', esc); unlock(); };
   }, [catOpen]);
   useEffect(() => {
     const row = chipsRef.current; const on = row?.querySelector<HTMLElement>('.cat-chip.on');

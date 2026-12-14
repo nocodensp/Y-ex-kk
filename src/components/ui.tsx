@@ -96,12 +96,34 @@ export function StockMeter({ available, total }: { available: number; total: num
   );
 }
 
+/**
+ * Bloque la page derrière une fenêtre. Sur iPhone, « overflow: hidden » ne suffit pas :
+ * la page glisse encore sous le doigt. On la fige (position fixe) puis on revient au même endroit.
+ */
+let pageLocks = 0;
+let lockedY = 0;
+export function lockPageScroll() {
+  if (pageLocks++ === 0) {
+    lockedY = window.scrollY;
+    Object.assign(document.body.style, { position: 'fixed', top: `-${lockedY}px`, left: '0', right: '0', width: '100%', overflow: 'hidden' });
+  }
+  let done = false;
+  return () => {
+    if (done) return; done = true;
+    if (--pageLocks === 0) {
+      const b = document.body.style;
+      b.position = ''; b.top = ''; b.left = ''; b.right = ''; b.width = ''; b.overflow = '';
+      window.scrollTo(0, lockedY);
+    }
+  };
+}
+
 export function Modal({ children, onClose, label, wide = false }: { children: ReactNode; onClose: () => void; label: string; wide?: boolean }) {
   const overlayRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', k);
-    const prev = document.body.style.overflow; document.body.style.overflow = 'hidden';
+    const unlock = lockPageScroll();
     const viewport = window.visualViewport;
     const updateViewport = () => {
       const overlay = overlayRef.current;
@@ -122,7 +144,7 @@ export function Modal({ children, onClose, label, wide = false }: { children: Re
       window.removeEventListener('orientationchange', updateViewport);
       viewport?.removeEventListener('resize', updateViewport);
       viewport?.removeEventListener('scroll', updateViewport);
-      document.body.style.overflow = prev;
+      unlock();
     };
   }, [onClose]);
   return (
