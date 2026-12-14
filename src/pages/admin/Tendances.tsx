@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase, errorMessage } from '../../lib/supabase';
 import { useLiveRefresh } from '../../lib/useLiveRefresh';
@@ -18,7 +18,7 @@ const TABS: TabItem<Tab>[] = [
   { key: 'clients', label: 'Recherches de tes clients', icon: 'search' },
   { key: 'ia', label: 'Analyse IA', icon: 'spark' },
 ];
-interface Feed { geo: string; items: { title: string; traffic: string; picture: string; news: { title: string; url: string; source: string }[] }[]; fetched_at: string }
+interface Feed { geo: string; items: { title: string; traffic: string; picture: string; produit?: string; pourquoi?: string; news: { title: string; url: string; source: string }[] }[]; fetched_at: string; filtre?: 'claude' | 'aucun' | 'erreur'; total?: number }
 interface Search { day: string; query: string; results: number; searches: number }
 export interface Analysis { id: string; kind: string; country: string; topic: string; status: 'en_cours' | 'terminee' | 'erreur'; result: string; sources: { title: string; url: string }[]; error: string; created_at: string }
 interface Sub { plan: string | null; credits: number; period_end: string | null }
@@ -163,14 +163,25 @@ function GoogleLive({ country, onIdea }: { country: string; onIdea: (i: string) 
   }, [country]);
   // première visite d'un pays : on va chercher les tendances
   useEffect(() => { if (loaded && !feed) void refresh(); }, [loaded, feed, refresh]);
+  // liste pas encore triée par l'IA : on demande une fois un nouveau tri
+  const asked = useRef('');
+  useEffect(() => {
+    if (feed && feed.filtre !== 'claude' && asked.current !== country) { asked.current = country; void refresh(); }
+  }, [feed, country, refresh]);
+  const sorted = feed?.filtre === 'claude';
   const addKw = () => { const k = kw.trim(); if (k && compare.length < 5 && !compare.includes(k)) setCompare([...compare, k]); setKw(''); };
   return (
     <div className="two-col wide-left">
-      <Panel icon="up" title="Recherches qui montent aujourd’hui"
-        subtitle={<>{countryName(country)} · Google Trends · {feed ? `mis à jour à ${new Date(feed.fetched_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : 'chargement…'}</>}
+      <Panel icon="up" title="Produits qui montent aujourd’hui"
+        subtitle={<>{countryName(country)} · Google Trends{sorted ? ` · ${feed!.items.length} sur ${feed!.total ?? feed!.items.length} recherches` : ''} · {feed ? `mis à jour à ${new Date(feed.fetched_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : 'chargement…'}</>}
         action={<button className="btn btn-soft btn-sm" onClick={refresh}><Icon name="refresh" size={15} /> Actualiser</button>}>
         {err && <Note tone="ko">{err}</Note>}
-        {!feed?.items?.length
+        {feed && !sorted && <Note tone="warn">{feed.filtre === 'erreur'
+          ? 'Le tri par l’IA n’a pas pu se faire : toutes les recherches sont affichées. Touche « Actualiser » dans 10 minutes.'
+          : <>Tri par l’IA en attente : toutes les recherches sont affichées, y compris celles qui ne se vendent pas. Il faut que la clé du service IA soit reliée dans <Link to="/admin/abonnement">Abonnement IA</Link>.</>}</Note>}
+        {sorted && !feed!.items.length
+          ? <EmptyState icon="tag" title="Aucun produit dans les recherches du jour">Aujourd’hui, les recherches qui montent parlent d’actualité, pas de produits. Regarde l’onglet « Quoi vendre maintenant ».</EmptyState>
+          : !feed?.items?.length
           ? <EmptyState icon="up" title={loaded ? 'Recherche des tendances…' : 'Chargement…'}>Les résultats arrivent en quelques secondes.</EmptyState>
           : (
             <div className="trend-rows">
@@ -179,16 +190,17 @@ function GoogleLive({ country, onIdea }: { country: string; onIdea: (i: string) 
                   <span className="trend-n">{i + 1}</span>
                   {it.picture ? <img className="trend-pic" src={it.picture} alt="" loading="lazy" /> : <span className="trend-pic"><Icon name="search" /></span>}
                   <div className="trend-body">
-                    <b>{it.title}</b>
-                    <span className="trend-meta"><span className="traffic">{it.traffic} recherches</span>{it.news?.[0] && <span>· {it.news[0].source}</span>}</span>
+                    <b>{it.produit || it.title}</b>
+                    <span className="trend-meta"><span className="traffic">{it.traffic} recherches</span>{it.produit && <span>· recherche « {it.title} »</span>}{!it.produit && it.news?.[0] && <span>· {it.news[0].source}</span>}</span>
+                    {it.pourquoi && <span className="trend-why">{it.pourquoi}</span>}
                     {it.news?.[0] && <a href={it.news[0].url} target="_blank" rel="noreferrer">{it.news[0].title}</a>}
                   </div>
-                  <button className="btn btn-ghost btn-sm" onClick={() => onIdea(it.title)}>Vérifier</button>
+                  <button className="btn btn-ghost btn-sm" onClick={() => onIdea(it.produit || it.title)}>Vérifier</button>
                 </div>
               ))}
             </div>
           )}
-        <p className="small muted">Toutes les recherches qui montent : actualité, sport, produits… Repère celles qui peuvent devenir une vente.</p>
+        <p className="small muted">{sorted ? 'L’IA ne garde que les recherches qui peuvent devenir une vente, et dit quel produit proposer.' : 'Toutes les recherches qui montent : actualité, sport, produits…'}</p>
       </Panel>
       <Panel icon="chart" title="Comparer des produits" subtitle="Jusqu’à 5 produits, sur 12 mois : lequel est le plus recherché ?">
         <div className="add-row">

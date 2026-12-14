@@ -29,8 +29,51 @@ async function rss(geo: string) {
     }));
     return { title: tag(it, 'title'), traffic: tag(it, 'ht:approx_traffic'), date: tag(it, 'pubDate'), picture: tag(it, 'ht:picture'), news };
   });
-  await sb.from('trend_feeds').upsert({ geo, items, fetched_at: new Date().toISOString() });
-  return items.length;
+  const tri = await trier(geo, items);
+  await sb.from('trend_feeds').upsert({ geo, items: tri.items, filtre: tri.filtre, total: items.length, fetched_at: new Date().toISOString() });
+  return tri.items.length;
+}
+
+// ---------------------------------------------------------------- tri par Claude : ne garder que ce qui peut se vendre
+type Item = { title: string; traffic: string; date: string; picture: string; news: { title: string; url: string; source: string }[] };
+const TRI_SCHEMA = {
+  type: 'object', additionalProperties: false, required: ['produits'],
+  properties: {
+    produits: {
+      type: 'array',
+      items: {
+        type: 'object', additionalProperties: false, required: ['index', 'produit', 'pourquoi'],
+        properties: { index: { type: 'integer' }, produit: { type: 'string' }, pourquoi: { type: 'string' } },
+      },
+    },
+  },
+};
+async function trier(geo: string, items: Item[]): Promise<{ items: (Item & { produit?: string; pourquoi?: string })[]; filtre: string }> {
+  const key = (await secret('ia_anthropic'))?.key;
+  if (!key || !items.length) return { items, filtre: 'aucun' };
+  const pays = COUNTRY[geo] ?? geo;
+  const liste = items.map((it, i) => `${i}. ${it.title}${it.news[0] ? ` — ${it.news[0].title}` : ''}`).join('\n');
+  try {
+    const client = new Anthropic({ apiKey: key });
+    const r = await client.beta.messages.create({
+      model: 'claude-opus-5-5',
+      max_tokens: 4000,
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      output_config: { effort: 'low', format: { type: 'json_schema', schema: TRI_SCHEMA } },
+      messages: [{ role: 'user', content: `Voici les recherches Google qui montent aujourd'hui au ${pays}, avec un titre d'actualité :\n${liste}\n\nUne boutique en ligne de ventes flash (paiement à la livraison) veut savoir lesquelles peuvent devenir une vente. Garde uniquement les recherches qui sont un produit physique qu'elle peut acheter et revendre (téléphone, vêtement, appareil, cosmétique, accessoire…), ou qui créent directement une envie d'acheter un tel produit (match → maillots, fête → tenues, chaleur → ventilateurs). Écarte tout le reste : personnes, politique, faits divers, résultats sportifs sans produit à vendre, sites, applications, services, jeux d'argent, médicaments, armes, symboles ou mots isolés sans produit derrière.\nPour chaque recherche gardée : index = son numéro, produit = ce qu'il faut vendre en 2 à 6 mots, pourquoi = une phrase courte. Si rien ne convient, renvoie une liste vide.` }],
+    } as Anthropic.Beta.MessageCreateParamsNonStreaming);
+    if (r.stop_reason === 'refusal' || r.stop_reason === 'max_tokens') return { items, filtre: 'erreur' };
+    const text = r.content.filter((b) => b.type === 'text').map((b) => (b as Anthropic.Beta.BetaTextBlock).text).join('');
+    const out = JSON.parse(text) as { produits: { index: number; produit: string; pourquoi: string }[] };
+    const gardes = out.produits
+      .filter((p) => Number.isInteger(p.index) && items[p.index])
+      .filter((p, i, a) => a.findIndex((q) => q.index === p.index) === i)
+      .map((p) => ({ ...items[p.index], produit: p.produit.slice(0, 80), pourquoi: p.pourquoi.slice(0, 200) }));
+    return { items: gardes, filtre: 'claude' };
+  } catch {
+    return { items, filtre: 'erreur' };
+  }
 }
 
 // ---------------------------------------------------------------- analyse IA

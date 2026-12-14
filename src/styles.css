@@ -1329,3 +1329,4 @@ table.t td.acts { text-align: right; white-space: nowrap; }
   .stat-v { font-size: 20px; }
   .stat-l { font-size: 10.5px; }
 }
+.trend-why { display: block; font-size: 13px; color: var(--text); opacity: .85; margin: 2px 0; line-height: 1.35; }
