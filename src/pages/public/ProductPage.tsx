@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { supabase, errorMessage, type Product, type Zone } from '../../lib/supabase';
 import { fcfa, normalizePhone, phone as fmtPhone, waLink } from '../../lib/format';
@@ -110,6 +110,14 @@ export default function ProductPage() {
   const flashOver = Boolean(offer?.closed);
   const soldOut = !pre && available <= 0;
   const verb = pre ? 'réservation' : 'commande';
+  // téléphone : barre « Commander » collée en bas tant que le formulaire n'est pas à l'écran
+  const formRef = useRef<HTMLFormElement>(null);
+  const [formSeen, setFormSeen] = useState(false);
+  useEffect(() => {
+    const el = formRef.current; if (!el) return;
+    const io = new IntersectionObserver(([e]) => setFormSeen(e.isIntersecting || e.boundingClientRect.top < 0), { rootMargin: '0px 0px -30% 0px' });
+    io.observe(el); return () => io.disconnect();
+  }, [product?.id, flashOver, soldOut]);
 
   const problems = useMemo(() => {
     const p: Partial<Record<keyof Form, string>> = {};
@@ -315,7 +323,7 @@ export default function ProductPage() {
               <Link className="btn btn-primary" to="/">Voir les offres du moment</Link>
             </div>
           ) : (
-            <form className="panel" onSubmit={openConfirm} noValidate>
+            <form className="panel" id="commander" ref={formRef} onSubmit={openConfirm} noValidate>
               <h2 style={{ fontSize: 19 }}>{pre ? 'Réserver le mien' : 'Commander'}</h2>
               <div className="field">
                 <span>Quantité</span>
@@ -376,6 +384,12 @@ export default function ProductPage() {
                 <div><Icon name="truck" /><span>Livraison en 24 h à Dakar.</span></div>
               </div>
             </form>
+          )}
+          {!(flashOver || soldOut) && offer && !formSeen && (
+            <div className="buy-bar" role="region" aria-label="Commander">
+              <div className="buy-bar-price"><b>{fcfa(offer.price)}</b>{product.old_price && product.old_price > offer.price && <s>{fcfa(product.old_price)}</s>}</div>
+              <button type="button" className="btn btn-buy" onClick={() => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{pre ? 'Réserver' : 'Commander'}</button>
+            </div>
           )}
 
         </div>

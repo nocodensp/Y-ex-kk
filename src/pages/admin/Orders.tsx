@@ -38,32 +38,32 @@ export default function Orders() {
     <>
       <div className="page-head">
         <h1>Commandes</h1>
-        <div className="row">
-          <input className="input" style={{ minHeight: 40, width: 220 }} placeholder="Nom, numéro ou YN-…" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <div className="row page-tools">
+          <input className="input" type="search" enterKeyHint="search" style={{ minHeight: 40, width: 220 }} placeholder="Nom, numéro ou YN-…" value={search} onChange={(e) => setSearch(e.target.value)} />
           <select className="select" style={{ minHeight: 40, width: 'auto' }} value={days} onChange={(e) => setDays(Number(e.target.value))}>
             <option value={1}>24 h</option><option value={7}>7 jours</option><option value={30}>30 jours</option><option value={90}>90 jours</option>
           </select>
         </div>
       </div>
-      <div className="filters">
+      <div className="filters filters-scroll">
         {FILTERS.map((x) => <button key={x.key} className={`chip ${filter === x.key ? 'on' : ''}`} onClick={() => setFilter(x.key)}>{x.label}</button>)}
       </div>
       {loading ? <Spinner /> : list.length === 0 ? <div className="card"><Empty title="Aucune commande" /></div> : (
         <div className="tablewrap">
-          <table className="t rt">
+          <table className="t rt orders-rt">
             <thead><tr><th>Réf.</th><th>Client</th><th>Produit</th><th>Total</th><th>Zone</th><th>Statut</th><th>Livreur</th><th>Source</th><th>Date</th></tr></thead>
             <tbody>
               {list.map((o) => (
                 <tr key={o.id} className="click" onClick={() => setOpen(o)}>
-                  <td data-label="Réf." className="tab">{o.ref}</td>
-                  <td data-label="Client" className="head"><b style={{ fontWeight: 600 }}>{o.customer_name}</b><div className="muted small tab">{fmtPhone(o.customer_phone)}</div></td>
-                  <td data-label="Produit">{itemsLabel(o)}{o.offer_label ? <><br /><span className="small muted">{o.offer_label}</span></> : null}</td>
-                  <td data-label="Total" className="tab" style={{ whiteSpace: 'nowrap' }}>{fcfa(o.total)}</td>
-                  <td data-label="Zone">{o.zone_label}</td>
-                  <td data-label="Statut"><StatusPill status={o.status} /></td>
-                  <td data-label="Livreur">{o.driver_id ? name(o.driver_id) : <span className="muted">—</span>}</td>
-                  <td data-label="Source">{SOURCE_LABEL[o.source] ?? o.source}</td>
-                  <td data-label="Date" className="tab small" style={{ whiteSpace: 'nowrap' }}>{new Date(o.created_at).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</td>
+                  <td data-label="Réf." className="tab o-ref">{o.ref}</td>
+                  <td data-label="Client" className="head o-client"><b style={{ fontWeight: 600 }}>{o.customer_name}</b><div className="muted small tab">{fmtPhone(o.customer_phone)}</div></td>
+                  <td data-label="Produit" className="o-prod">{itemsLabel(o)}{o.offer_label ? <><br /><span className="small muted">{o.offer_label}</span></> : null}</td>
+                  <td data-label="Total" className="tab o-total" style={{ whiteSpace: 'nowrap' }}>{fcfa(o.total)}</td>
+                  <td data-label="Zone" className="o-zone">{o.zone_label}</td>
+                  <td data-label="Statut" className="o-status"><StatusPill status={o.status} /></td>
+                  <td data-label="Livreur" className="o-driver">{o.driver_id ? name(o.driver_id) : <span className="muted">—</span>}</td>
+                  <td data-label="Source" className="o-src">{SOURCE_LABEL[o.source] ?? o.source}</td>
+                  <td data-label="Date" className="tab small o-date" style={{ whiteSpace: 'nowrap' }}>{new Date(o.created_at).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</td>
                 </tr>
               ))}
             </tbody>

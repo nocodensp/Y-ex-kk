@@ -10,7 +10,7 @@ import { arrivalText, offerOf } from '../../lib/price';
 import { productSearchScore } from '../../lib/categories';
 import { isFresh, markFresh, readCachedProducts, readLocal, replaceCachedProducts, TTL, writeLocal } from '../../lib/publicCatalogCache';
 import { trackStoreEvent, trackStoreSearch } from '../../lib/storeAnalytics';
-import { shopName, shopTagline } from '../../lib/settings';
+import { shopName, shopTagline, useSettings } from '../../lib/settings';
 
 const leftOf = (p: Product) => p.stock - p.reserved;
 
@@ -114,6 +114,9 @@ export default function Home() {
   // la catégorie choisie reste visible dans la rangée de pastilles (téléphone)
   const chipsRef = useRef<HTMLDivElement>(null);
   const [catOpen, setCatOpen] = useState(false);
+  const settings = useSettings();
+  const sloganWords = settings.slogan.trim().split(/\s+/);
+  const sloganEnd = sloganWords.length > 1 ? sloganWords.pop() : '';
   useEffect(() => {
     if (!catOpen) return;
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setCatOpen(false); };
@@ -137,8 +140,8 @@ export default function Home() {
       {banners.length > 0 ? <BannerCarousel banners={banners} products={products ?? []} link={link} /> : (
         <section className="hero-slim">
           <div className="wrap">
-            <h1>Qui tarde, <span>perd.</span></h1>
-            <p>Ventes flash chaque jour · Livraison 24 h à Dakar · Paiement à la livraison</p>
+            <h1>{sloganWords.join(' ')}{sloganEnd && <> <span>{sloganEnd}</span></>}</h1>
+            <p>{settings.delivery_promise} · Paiement à la livraison</p>
           </div>
         </section>
       )}
@@ -147,19 +150,19 @@ export default function Home() {
         <div className="wrap shop-tools" style={{ paddingBlock: 10 }}>
           <label className="search shop-search-field">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Que cherchez-vous ? Ex. téléphone, frigo…" aria-label="Que cherchez-vous ?" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher…" aria-label="Rechercher un produit" enterKeyHint="search" type="search" />
             {q && <button type="button" className="search-clear" onClick={() => setQ('')} aria-label="Effacer la recherche">×</button>}
           </label>
+          {categories.length > 0 && <>{/* téléphone : un bouton qui ouvre la liste complète des catégories */}
+          <button type="button" className="cat-picker" aria-haspopup="dialog" onClick={() => setCatOpen(true)}>
+            <svg className="cat-picker-ico" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
+            <b>{cat || 'Catégories'}</b>
+            <span className="cat-picker-count">{cat ? categories.find(([c]) => c === cat)?.[1] ?? 0 : live.length}</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /></svg>
+          </button></>}
         </div>
         {categories.length > 0 && (
           <div className="wrap">
-            {/* téléphone : un bouton qui ouvre la liste complète des catégories */}
-            <button type="button" className="cat-picker" aria-haspopup="dialog" onClick={() => setCatOpen(true)}>
-              <span className="cat-picker-label">Catégorie</span>
-              <b>{cat || 'Toutes les catégories'}</b>
-              <span className="cat-picker-count">{cat ? categories.find(([c]) => c === cat)?.[1] ?? 0 : live.length}</span>
-              <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /></svg>
-            </button>
             {catOpen && createPortal(
               <div className="cat-sheet-backdrop" onClick={() => setCatOpen(false)}>
                 <div className="cat-sheet" role="dialog" aria-modal="true" aria-label="Choisir une catégorie" onClick={(e) => e.stopPropagation()}>
