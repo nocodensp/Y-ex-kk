@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase, type Order, type Product, type Profile } from '../../lib/supabase';
 import { useOrders } from '../../lib/useOrders';
 import { fcfa, SOURCE_LABEL, startOfToday } from '../../lib/format';
-import { Spinner } from '../../components/ui';
+import { Icon, Spinner, type IconName } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { ALL_DASH, can, type DashPerm } from '../../lib/perms';
 import { EMPTY_STORE_ANALYTICS, loadStoreAnalytics, type StoreAnalytics } from '../../lib/storeAnalytics';
@@ -206,184 +206,290 @@ export default function Dashboard() {
   };
 
   if (loading || weekOrders.loading || weekDelivered.loading || driverMine.loading || agentMine.loading || queue.loading) return <Spinner />;
+
+  const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
+  const firstName = (profile?.full_name ?? '').trim().split(/\s+/)[0];
+  const dateLabel = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
+  const cashDue = cashByDriver.reduce((t, x) => t + x.total, 0);
+  const feesDue = feesByDriver.reduce((t, x) => t + x.total, 0);
+  const isAdmin = show('tb_activite') || show('tb_argent');
+
+  // « À faire maintenant » : seulement ce qui demande une action, du plus urgent au moins urgent
+  const todos: { key: string; tone: 'ko' | 'warn' | 'info'; icon: IconName; n: string; label: string; to: string }[] = [];
+  if (show('tb_file_appels') || show('tb_activite')) {
+    const toCall = show('tb_file_appels') ? calls.fresh + calls.recallNow : s.toCall;
+    if (calls.late) todos.push({ key: 'late', tone: 'ko', icon: 'clock', n: String(calls.late), label: `${calls.late > 1 ? 'clients attendent' : 'client attend'} depuis plus de 30 min`, to: '/appels' });
+    if (toCall) todos.push({ key: 'call', tone: 'warn', icon: 'phone', n: String(toCall), label: `${toCall > 1 ? 'clients' : 'client'} à appeler`, to: '/appels' });
+    if (calls.failed) todos.push({ key: 'fail', tone: 'warn', icon: 'alert', n: String(calls.failed), label: `échec${calls.failed > 1 ? 's' : ''} de livraison à recontacter`, to: '/appels' });
+  }
+  if (show('tb_activite') && s.unassigned) todos.push({ key: 'unassigned', tone: 'ko', icon: 'truck', n: String(s.unassigned), label: `commande${s.unassigned > 1 ? 's' : ''} confirmée${s.unassigned > 1 ? 's' : ''} sans livreur`, to: '/admin/commandes' });
+  if (show('tb_mes_livraisons') && driver.toDeliver) todos.push({ key: 'deliver', tone: 'warn', icon: 'truck', n: String(driver.toDeliver), label: `colis à livrer`, to: '/livraison' });
+  if (show('tb_mon_argent') && driver.toRemit) todos.push({ key: 'remit', tone: 'info', icon: 'wallet', n: shortMoney(driver.toRemit), label: 'à remettre à la boutique', to: '/livraison' });
+  if (show('tb_argent') && cashDue) todos.push({ key: 'cash', tone: 'info', icon: 'wallet', n: shortMoney(cashDue), label: 'à récupérer chez les livreurs', to: '/admin/paiements' });
+  if (show('tb_paiements') && feesDue) todos.push({ key: 'fees', tone: 'info', icon: 'wallet', n: shortMoney(feesDue), label: 'de frais à verser aux livreurs', to: '/admin/paiements' });
+  if (show('tb_stock') && lowStock.length) todos.push({ key: 'stock', tone: 'warn', icon: 'box', n: String(lowStock.length), label: `produit${lowStock.length > 1 ? 's' : ''} presque épuisé${lowStock.length > 1 ? 's' : ''}`, to: '/admin/produits' });
+  const anyTodoBlock = show('tb_file_appels') || show('tb_activite') || show('tb_argent') || show('tb_paiements') || show('tb_stock') || wantDriver;
+
+  const sectors = [
+    anyTodoBlock && { id: 'urgent', label: 'À faire' },
+    (wantDriver || wantAgent || show('tb_file_appels')) && { id: 'moi', label: 'Mon travail' },
+    isAdmin && { id: 'jour', label: "Aujourd'hui" },
+    show('tb_ventes') && { id: 'semaine', label: 'Semaine' },
+    (show('tb_argent') || show('tb_paiements')) && { id: 'argent', label: 'Argent' },
+    (show('tb_sources') || canAudience || show('tb_installations')) && { id: 'clients', label: 'Clients' },
+    show('tb_stock') && { id: 'stock', label: 'Stock' },
+  ].filter(Boolean) as { id: string; label: string }[];
+
   return (
-    <>
-      <div className="page-head">
-        <div><h1>Aujourd'hui</h1><p className="muted small">Mis à jour en direct.</p></div>
-        {can(profile, 'produits') && <Link className="btn btn-buy btn-sm" to="/admin/produits">+ Nouveau produit</Link>}
-      </div>
+    <div className="dash">
+      <header className="dash-hero">
+        <div className="dash-hero-txt">
+          <span className="dash-date">{dateLabel}</span>
+          <h1>Bonjour{firstName ? ` ${firstName}` : ''}</h1>
+          {isAdmin && <p>{show('tb_activite') && <>{plural(s.received, 'commande')} aujourd'hui</>}{show('tb_activite') && show('tb_argent') && ' · '}{show('tb_argent') && <>{fcfa(s.revenue)} encaissés</>}</p>}
+        </div>
+        {can(profile, 'produits') && <Link className="btn btn-buy dash-hero-btn" to="/admin/produits"><Icon name="plus" size={18} /> Nouveau produit</Link>}
+      </header>
+
+      {sectors.length > 2 && (
+        <nav className="dash-jump" aria-label="Aller à une rubrique">
+          {sectors.map((x) => <a key={x.id} href={`#${x.id}`} onClick={(e) => { e.preventDefault(); document.getElementById(x.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>{x.label}</a>)}
+        </nav>
+      )}
+
       {!DASH_ANY(show) && <div className="card empty"><b>Aucun bloc à afficher</b><p className="muted small">L'administrateur ne t'a pas encore donné accès aux informations du tableau de bord.</p></div>}
-      {wantDriver && (
-        <section className="dash-personal">
-          <h2>Mes livraisons</h2>
-          <div className="kpis">
-            {show('tb_mes_livraisons') && <>
-              <div className="kpi"><span className="l">À livrer</span><span className="v" style={{ color: driver.toDeliver ? 'var(--braise)' : undefined }}>{driver.toDeliver}</span><span className="s"><Link to="/livraison">Ouvrir mes livraisons</Link></span></div>
-              <div className="kpi"><span className="l">En route</span><span className="v">{driver.enRoute}</span><span className="s">colis partis</span></div>
-              <div className="kpi"><span className="l">Livrées aujourd'hui</span><span className="v">{driver.deliveredToday}</span><span className="s">{driver.deliveredWeek} cette semaine</span></div>
-            </>}
-            {show('tb_mon_argent') && <>
-              <div className="kpi"><span className="l">Encaissé aujourd'hui</span><span className="v dashboard-kpi-money">{fcfa(driver.collectedToday)}</span><span className="s">{fcfa(driver.remittedToday)} déjà remis</span></div>
-              <div className="kpi"><span className="l">À remettre à la boutique</span><span className="v dashboard-kpi-money" style={{ color: driver.toRemit ? 'var(--ko)' : undefined }}>{fcfa(driver.toRemit)}</span><span className="s">{driver.toRemitCount} livraison{driver.toRemitCount > 1 ? 's' : ''}</span></div>
-            </>}
-            {show('tb_mes_gains') && <>
-              <div className="kpi"><span className="l">Mes frais aujourd'hui</span><span className="v dashboard-kpi-money">{fcfa(driver.feesToday)}</span><span className="s">{fcfa(driver.feesWeek)} cette semaine</span></div>
-              <div className="kpi"><span className="l">La boutique me doit</span><span className="v dashboard-kpi-money" style={{ color: driver.feesDue ? 'var(--ok)' : undefined }}>{fcfa(driver.feesDue)}</span><span className="s">frais pas encore réglés</span></div>
-            </>}
-          </div>
-        </section>
-      )}
-      {(show('tb_file_appels') || wantAgent) && (
-        <section className="dash-personal">
-          <h2>Mes appels</h2>
-          <div className="kpis">
-            {show('tb_file_appels') && <>
-              <div className="kpi"><span className="l">Nouveaux à appeler</span><span className="v" style={{ color: calls.fresh ? 'var(--braise)' : undefined }}>{calls.fresh}</span><span className="s">{calls.late ? <span style={{ color: 'var(--ko)' }}>{calls.late} en attente depuis + de 30 min</span> : <Link to="/appels">Ouvrir les appels</Link>}</span></div>
-              <div className="kpi"><span className="l">À rappeler</span><span className="v">{calls.recall}</span><span className="s">{calls.recallNow} à rappeler maintenant</span></div>
-              <div className="kpi"><span className="l">Échecs de livraison</span><span className="v" style={{ color: calls.failed ? 'var(--ko)' : undefined }}>{calls.failed}</span><span className="s">clients à recontacter</span></div>
-            </>}
-            {show('tb_mes_appels') && <>
-              <div className="kpi"><span className="l">Confirmées par moi</span><span className="v">{agent.confirmedToday}</span><span className="s">aujourd'hui · {agent.cancelledToday} annulée{agent.cancelledToday > 1 ? 's' : ''}</span></div>
-              <div className="kpi"><span className="l">Mon taux de confirmation</span><span className="v">{agent.rate === null ? '—' : `${agent.rate} %`}</span><span className="s">{agent.deliveredWeek} de mes commandes livrées cette semaine</span></div>
-            </>}
-            {show('tb_mes_ventes') && (
-              <div className="kpi"><span className="l">Mon chiffre livré</span><span className="v dashboard-kpi-money">{fcfa(agent.revenueToday)}</span><span className="s">aujourd'hui · {fcfa(agent.revenueWeek)} cette semaine</span></div>
-            )}
-          </div>
-        </section>
-      )}
-      {(show('tb_activite') || show('tb_argent')) && <div className="kpis">
-        {show('tb_activite') && <>
-        <div className="kpi"><span className="l">Commandes reçues</span><span className="v">{s.received}</span><span className="s">{s.cancelled} annulée{s.cancelled > 1 ? 's' : ''}</span></div>
-        <div className="kpi"><span className="l">À appeler</span><span className="v" style={{ color: s.toCall ? 'var(--braise)' : undefined }}>{s.toCall}</span><span className="s"><Link to="/appels">Ouvrir les appels</Link></span></div>
-        <div className="kpi"><span className="l">En livraison</span><span className="v">{s.inDelivery}</span><span className="s">{s.unassigned ? <span style={{ color: 'var(--ko)' }}>{s.unassigned} sans livreur</span> : 'tous attribués'}</span></div>
-        <div className="kpi"><span className="l">Livrées et payées</span><span className="v">{s.deliveredCount}</span><span className="s">aujourd'hui</span></div>
-        </>}
-        {show('tb_argent') && <div className="kpi"><span className="l">Encaissé</span><span className="v" style={{ fontSize: 22 }}>{fcfa(s.revenue)}</span><span className="s">chez les livreurs</span></div>}
-        {show('tb_activite') && <div className="kpi"><span className="l">Taux de confirmation</span><span className="v">{s.confirmRate === null ? '—' : `${s.confirmRate} %`}</span><span className="s">des commandes traitées</span></div>}
-      </div>}
 
-      {show('tb_ventes') && <section className="dashboard-insights">
-        <div className="dashboard-insights-head">
-          <div><h2>Ventes de la semaine</h2><p className="muted small">Du lundi jusqu’à aujourd’hui · calculé sur les livraisons terminées</p></div>
-          <Link className="small" to="/admin/commandes">Voir les commandes</Link>
-        </div>
-        <div className="dashboard-week-kpis">
-          <div className="kpi"><span className="l">Encaissé cette semaine</span><span className="v dashboard-kpi-money">{fcfa(sales.revenue)}</span><span className="s">{sales.deliveries} livraison{sales.deliveries > 1 ? 's' : ''} terminée{sales.deliveries > 1 ? 's' : ''}</span></div>
-          <div className="kpi"><span className="l">Meilleur jour</span><span className="v dashboard-kpi-text">{sales.bestDay ? sales.bestDay.label : '—'}</span><span className="s">{sales.bestDay ? `${fcfa(sales.bestDay.revenue)} encaissés · ${sales.bestDay.deliveries} livraison${sales.bestDay.deliveries > 1 ? 's' : ''}` : 'Pas encore de livraison terminée'}</span></div>
-          <div className="kpi"><span className="l">Top produit aujourd’hui</span><span className="v dashboard-kpi-text dashboard-kpi-product">{sales.topToday?.name ?? '—'}</span><span className="s">{sales.topToday ? `${sales.topToday.quantity} vendu${sales.topToday.quantity > 1 ? 's' : ''} · ${fcfa(sales.topToday.revenue)}` : 'Pas encore de vente livrée'}</span></div>
-          <div className="kpi"><span className="l">Panier moyen livré</span><span className="v dashboard-kpi-money">{fcfa(sales.averageBasket)}</span><span className="s">produits et livraison compris</span></div>
-        </div>
-        <div className="dashboard-charts">
-          <div className="card dashboard-chart-card">
-            <div className="dashboard-card-head"><div><h3>Encaissements par jour</h3><p className="muted small">Montant remis par les clients à la livraison</p></div><span className="dashboard-chart-unit">F CFA</span></div>
-            {sales.deliveries === 0 ? <p className="dashboard-chart-empty">Les premières ventes livrées apparaîtront ici.</p> : (
-              <div className="dashboard-bars" role="list" aria-label="Encaissements quotidiens depuis lundi">
-                {sales.days.map((day) => <div className={`dashboard-bar-col ${day.today ? 'today' : ''}`} key={day.key} role="listitem" aria-label={`${day.label} : ${fcfa(day.revenue)}, ${day.deliveries} livraison${day.deliveries > 1 ? 's' : ''}`}>
-                  <b className="dashboard-bar-value">{shortMoney(day.revenue)}</b>
-                  <div className="dashboard-bar-track"><i style={{ height: `${day.revenue ? Math.max(8, (day.revenue / sales.maxRevenue) * 100) : 0}%` }} /></div>
-                  <span className="dashboard-bar-day">{day.label}</span><small>{day.deliveries} liv.</small>
+      {anyTodoBlock && (
+        <Sector id="urgent" icon="bolt" title="À faire maintenant" hint={todos.length ? 'Le plus urgent en premier. Touche une ligne pour t’en occuper.' : undefined}>
+          {todos.length === 0 ? (
+            <div className="dash-allgood"><span><Icon name="check" size={20} /></span><div><b>Rien d'urgent</b><p>Tout est traité pour le moment. Les nouvelles commandes s'afficheront ici.</p></div></div>
+          ) : (
+            <div className="dash-todos">
+              {todos.map((t) => (
+                <Link key={t.key} to={t.to} className={`dash-todo ${t.tone}`}>
+                  <span className="dash-todo-ico"><Icon name={t.icon} size={18} /></span>
+                  <span className="dash-todo-txt"><b>{t.n}</b> {t.label}</span>
+                  <Icon name="chevron" size={16} />
+                </Link>
+              ))}
+            </div>
+          )}
+        </Sector>
+      )}
+
+      {(wantDriver || wantAgent || show('tb_file_appels')) && (
+        <Sector id="moi" icon="users" title="Mon travail" hint="Tes propres chiffres, mis à jour en direct.">
+          {wantDriver && <>
+            <h3 className="dash-sub">Mes livraisons</h3>
+            <div className="dash-stats">
+              {show('tb_mes_livraisons') && <>
+                <Stat icon="truck" label="À livrer" value={driver.toDeliver} tone={driver.toDeliver ? 'warn' : undefined} sub={<Link to="/livraison">Ouvrir mes livraisons</Link>} />
+                <Stat icon="truck" label="En route" value={driver.enRoute} sub="colis partis" />
+                <Stat icon="check" label="Livrées aujourd'hui" value={driver.deliveredToday} sub={`${driver.deliveredWeek} cette semaine`} />
+              </>}
+              {show('tb_mon_argent') && <>
+                <Stat icon="wallet" money label="Encaissé aujourd'hui" value={fcfa(driver.collectedToday)} sub={`${fcfa(driver.remittedToday)} déjà remis`} />
+                <Stat icon="wallet" money label="À remettre à la boutique" value={fcfa(driver.toRemit)} tone={driver.toRemit ? 'ko' : undefined} sub={plural(driver.toRemitCount, 'livraison')} />
+              </>}
+              {show('tb_mes_gains') && <>
+                <Stat icon="up" money label="Mes frais aujourd'hui" value={fcfa(driver.feesToday)} sub={`${fcfa(driver.feesWeek)} cette semaine`} />
+                <Stat icon="wallet" money label="La boutique me doit" value={fcfa(driver.feesDue)} tone={driver.feesDue ? 'ok' : undefined} sub="frais pas encore réglés" />
+              </>}
+            </div>
+          </>}
+          {(show('tb_file_appels') || wantAgent) && <>
+            <h3 className="dash-sub">Mes appels</h3>
+            <div className="dash-stats">
+              {show('tb_file_appels') && <>
+                <Stat icon="phone" label="Nouveaux à appeler" value={calls.fresh} tone={calls.fresh ? 'warn' : undefined} sub={calls.late ? <span className="t-ko">{calls.late} en attente depuis + de 30 min</span> : <Link to="/appels">Ouvrir les appels</Link>} />
+                <Stat icon="clock" label="À rappeler" value={calls.recall} sub={`${calls.recallNow} maintenant`} />
+                <Stat icon="alert" label="Échecs de livraison" value={calls.failed} tone={calls.failed ? 'ko' : undefined} sub="clients à recontacter" />
+              </>}
+              {show('tb_mes_appels') && <>
+                <Stat icon="check" label="Confirmées par moi" value={agent.confirmedToday} sub={`aujourd'hui · ${plural(agent.cancelledToday, 'annulée')}`} />
+                <Stat icon="target" label="Mon taux de confirmation" value={agent.rate === null ? '—' : `${agent.rate} %`} sub={`${agent.deliveredWeek} livrées cette semaine`} />
+              </>}
+              {show('tb_mes_ventes') && <Stat icon="up" money label="Mon chiffre livré" value={fcfa(agent.revenueToday)} sub={`aujourd'hui · ${fcfa(agent.revenueWeek)} cette semaine`} />}
+            </div>
+          </>}
+        </Sector>
+      )}
+
+      {isAdmin && (
+        <Sector id="jour" icon="sun" title="Aujourd'hui" hint="Le parcours des commandes du jour, de la réception à l'encaissement.">
+          {show('tb_activite') && (
+            <div className="dash-flow" aria-label="Parcours des commandes du jour">
+              {[
+                { l: 'Reçues', v: s.received, ico: 'cart' as IconName },
+                { l: 'À appeler', v: s.toCall, ico: 'phone' as IconName, hot: s.toCall > 0 },
+                { l: 'En livraison', v: s.inDelivery, ico: 'truck' as IconName },
+                { l: 'Livrées', v: s.deliveredCount, ico: 'check' as IconName },
+              ].map((step) => (
+                <div key={step.l} className={`dash-flow-step ${step.hot ? 'hot' : ''}`}>
+                  <span className="dash-flow-ico"><Icon name={step.ico} size={16} /></span>
+                  <b>{step.v}</b><span>{step.l}</span>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="dash-stats">
+            {show('tb_argent') && <Stat wide icon="wallet" money label="Encaissé aujourd'hui" value={fcfa(s.revenue)} sub={`${plural(s.deliveredCount, 'livraison')} · argent chez les livreurs`} />}
+            {show('tb_activite') && <>
+              <Stat icon="target" label="Taux de confirmation" value={s.confirmRate === null ? '—' : `${s.confirmRate} %`} sub="des commandes traitées" />
+              <Stat icon="x" label="Annulées" value={s.cancelled} sub="aujourd'hui" />
+              <Stat icon="truck" label="Sans livreur" value={s.unassigned} tone={s.unassigned ? 'ko' : undefined} sub={s.unassigned ? 'à attribuer' : 'tout est attribué'} />
+            </>}
+          </div>
+        </Sector>
+      )}
+
+      {show('tb_ventes') && (
+        <Sector id="semaine" icon="chart" title="Ventes de la semaine" hint="Depuis lundi · calculé sur les livraisons terminées" action={<Link className="dash-more" to="/admin/commandes">Commandes <Icon name="chevron" size={14} /></Link>}>
+          <div className="dash-stats">
+            <Stat wide icon="wallet" money label="Encaissé cette semaine" value={fcfa(sales.revenue)} sub={plural(sales.deliveries, 'livraison terminée', 'livraisons terminées')} />
+            <Stat icon="calendar" label="Meilleur jour" value={sales.bestDay ? sales.bestDay.label : '—'} sub={sales.bestDay ? `${fcfa(sales.bestDay.revenue)} · ${plural(sales.bestDay.deliveries, 'livraison')}` : 'pas encore de livraison'} />
+            <Stat icon="cart" money label="Panier moyen" value={fcfa(sales.averageBasket)} sub="livraison comprise" />
+            <Stat icon="spark" text label="Top produit du jour" value={sales.topToday?.name ?? '—'} sub={sales.topToday ? `${sales.topToday.quantity} vendu${sales.topToday.quantity > 1 ? 's' : ''} · ${fcfa(sales.topToday.revenue)}` : 'pas encore de vente livrée'} />
+          </div>
+          <div className="dashboard-charts">
+            <div className="card dashboard-chart-card">
+              <div className="dashboard-card-head"><div><h3>Encaissements par jour</h3><p className="muted small">Montant remis par les clients à la livraison</p></div><span className="dashboard-chart-unit">F CFA</span></div>
+              {sales.deliveries === 0 ? <p className="dashboard-chart-empty">Les premières ventes livrées apparaîtront ici.</p> : (
+                <div className="dashboard-bars" role="list" aria-label="Encaissements quotidiens depuis lundi">
+                  {sales.days.map((day) => <div className={`dashboard-bar-col ${day.today ? 'today' : ''}`} key={day.key} role="listitem" aria-label={`${day.label} : ${fcfa(day.revenue)}, ${plural(day.deliveries, 'livraison')}`}>
+                    <b className="dashboard-bar-value">{shortMoney(day.revenue)}</b>
+                    <div className="dashboard-bar-track"><i style={{ height: `${day.revenue ? Math.max(8, (day.revenue / sales.maxRevenue) * 100) : 0}%` }} /></div>
+                    <span className="dashboard-bar-day">{day.label}</span><small>{day.deliveries} liv.</small>
+                  </div>)}
+                </div>
+              )}
+            </div>
+            <div className="card dashboard-chart-card dashboard-best-sellers">
+              <div className="dashboard-card-head"><div><h3>Meilleures ventes</h3><p className="muted small">Produits livrés depuis lundi</p></div><span className="dashboard-rank-badge">Top 5</span></div>
+              {sales.topWeek.length === 0 ? <p className="dashboard-chart-empty">Aucune vente livrée cette semaine.</p> : <div className="dashboard-product-list">
+                {sales.topWeek.map((p, i) => <div className="dashboard-product-item" key={p.name}>
+                  <div className="dashboard-product-meta"><span className="dashboard-product-rank">{i + 1}</span><b title={p.name}>{p.name}</b><span>{p.quantity} u.</span></div>
+                  <div className="rail dashboard-product-rail"><i style={{ width: `${Math.max(8, (p.quantity / sales.topWeek[0].quantity) * 100)}%` }} /></div>
+                  <small className="muted">{fcfa(p.revenue)} sur les produits</small>
                 </div>)}
+              </div>}
+            </div>
+          </div>
+          <div className="dashboard-week-flow" aria-label="État des commandes reçues cette semaine">
+            <div><span>Reçues</span><b>{sales.received}</b></div>
+            <div><span>À traiter</span><b>{sales.toProcess}</b></div>
+            <div><span>En livraison</span><b>{sales.inDelivery}</b></div>
+            <div><span>Livrées</span><b>{sales.completed}</b></div>
+            <div><span>Annulées</span><b>{sales.cancelled}</b></div>
+          </div>
+        </Sector>
+      )}
+
+      {(show('tb_argent') || show('tb_paiements')) && (
+        <Sector id="argent" icon="wallet" title="Argent" hint="Ce que les livreurs doivent remettre, et ce que la boutique leur doit." action={show('tb_paiements') ? <Link className="dash-more" to="/admin/paiements">Paiements <Icon name="chevron" size={14} /></Link> : undefined}>
+          <div className="dash-cards">
+            {show('tb_argent') && <div className="card dash-list">
+              <div className="dash-list-head"><h3>À récupérer chez les livreurs</h3><b className="tab">{fcfa(cashDue)}</b></div>
+              {cashByDriver.length === 0 ? <p className="dash-list-empty">Aucune livraison encaissée aujourd'hui.</p> : cashByDriver.map(({ d, total, n, returned }) => (
+                <div key={d.id} className="dash-row"><span className="dash-avatar">{initials(d.full_name)}</span><span className="dash-row-main"><b>{d.full_name}</b><small>{plural(n, 'livraison')} à remettre · {fcfa(returned)} déjà remis</small></span><b className="tab">{fcfa(total)}</b></div>
+              ))}
+            </div>}
+            {show('tb_paiements') && <div className="card dash-list">
+              <div className="dash-list-head"><h3>À verser aux livreurs</h3><b className="tab">{fcfa(feesDue)}</b></div>
+              {feesByDriver.length === 0 ? <p className="dash-list-empty">Aucun frais de livraison en attente aujourd'hui.</p> : feesByDriver.map(({ d, total, n }) => (
+                <div key={d.id} className="dash-row"><span className="dash-avatar">{initials(d.full_name)}</span><span className="dash-row-main"><b>{d.full_name}</b><small>{plural(n, 'livraison non réglée', 'livraisons non réglées')}</small></span><b className="tab">{fcfa(total)}</b></div>
+              ))}
+            </div>}
+          </div>
+        </Sector>
+      )}
+
+      {(show('tb_sources') || canAudience || show('tb_installations')) && (
+        <Sector id="clients" icon="users" title="Clients et audience" hint="D'où viennent les commandes, qui visite la boutique, qui a installé l'application.">
+          {show('tb_sources') && <div className="card dash-list">
+            <div className="dash-list-head"><h3>D'où viennent les commandes</h3><span className="muted small">aujourd'hui</span></div>
+            {s.bySource.length === 0 ? <p className="dash-list-empty">Pas encore de commande aujourd'hui.</p> : s.bySource.map(([src, n]) => (
+              <div key={src} className="dash-source">
+                <div className="dash-source-top"><span>{SOURCE_LABEL[src] ?? src}</span><b>{n} <small>· {Math.round((n / s.received) * 100)} %</small></b></div>
+                <div className="rail"><i style={{ width: `${(n / s.received) * 100}%` }} /></div>
               </div>
-            )}
-            {sales.bestDay && <p className="dashboard-chart-note">Meilleure journée : <b>{sales.bestDay.label}</b> avec {fcfa(sales.bestDay.revenue)} encaissés.</p>}
-          </div>
-          <div className="card dashboard-chart-card dashboard-best-sellers">
-            <div className="dashboard-card-head"><div><h3>Meilleures ventes</h3><p className="muted small">Produits livrés depuis lundi</p></div><span className="dashboard-rank-badge">Top 5</span></div>
-            {sales.topWeek.length === 0 ? <p className="dashboard-chart-empty">Aucune vente livrée cette semaine.</p> : <div className="dashboard-product-list">
-              {sales.topWeek.map((p, i) => <div className="dashboard-product-item" key={p.name}>
-                <div className="dashboard-product-meta"><span className="dashboard-product-rank">{i + 1}</span><b title={p.name}>{p.name}</b><span>{p.quantity} u.</span></div>
-                <div className="rail dashboard-product-rail"><i style={{ width: `${Math.max(8, (p.quantity / sales.topWeek[0].quantity) * 100)}%` }} /></div>
-                <small className="muted">{fcfa(p.revenue)} sur les produits</small>
-              </div>)}
-            </div>}
-          </div>
-        </div>
-        <div className="dashboard-week-flow" aria-label="État des commandes reçues cette semaine">
-          <div><span>Commandes reçues</span><b>{sales.received}</b></div>
-          <div><span>À traiter</span><b>{sales.toProcess}</b></div>
-          <div><span>En livraison</span><b>{sales.inDelivery}</b></div>
-          <div><span>Livrées</span><b>{sales.completed}</b></div>
-          <div><span>Annulées</span><b>{sales.cancelled}</b></div>
-        </div>
-      </section>}
-
-      {canAudience && <section className="dashboard-insights audience-insights">
-        <div className="dashboard-insights-head">
-          <div><h2>Audience de la boutique</h2><p className="muted small">Pages consultées et intérêt pour les produits · données anonymes</p></div>
-          <span className="audience-updated">Actualisation automatique · 1 min</span>
-        </div>
-        {audienceError && <div className="audience-error">Les statistiques ne sont pas disponibles. Vérifie que la migration Supabase 0008 est appliquée et que ton compte a accès au tableau de bord.</div>}
-        <div className="dashboard-week-kpis audience-kpis">
-          <div className="kpi"><span className="l">Visites aujourd’hui</span><span className="v">{audienceLoading ? '…' : audience.visits_today}</span><span className="s">{audience.sessions_today} session{audience.sessions_today > 1 ? 's' : ''} estimée{audience.sessions_today > 1 ? 's' : ''}</span></div>
-          <div className="kpi"><span className="l">Visites ce mois</span><span className="v">{audienceLoading ? '…' : audience.visits_month}</span><span className="s">{audience.sessions_month} sessions estimées</span></div>
-          <div className="kpi"><span className="l">Audience cumulée</span><span className="v">{audienceLoading ? '…' : audience.visits_all_time}</span><span className="s">pages vues depuis l’activation</span></div>
-          <div className="kpi"><span className="l">Interactions produit</span><span className="v">{audienceLoading ? '…' : audience.clicks_today}</span><span className="s">{audience.clicks_month} ce mois · 1 comptage par session et produit</span></div>
-        </div>
-        <div className="dashboard-charts">
-          <div className="card dashboard-chart-card">
-            <div className="dashboard-card-head"><div><h3>Visites par jour</h3><p className="muted small">Depuis le début du mois · tous les produits et la boutique</p></div><span className="dashboard-chart-unit">Visites</span></div>
-            {audience.visits_by_day.length === 0 ? <p className="dashboard-chart-empty">Les premières visites apparaîtront ici.</p> : <div className="audience-bars" role="list" aria-label="Visites quotidiennes du mois">
-              {audience.visits_by_day.map((day, i) => {
-                const max = Math.max(1, ...audience.visits_by_day.map((point) => point.visits));
-                const dayNumber = day.day.slice(-2);
-                const todayKey = dakarDayKey(new Date());
-                return <div className={`audience-bar-col ${day.day === todayKey ? 'today' : ''}`} key={day.day} role="listitem" title={`${day.day} : ${day.visits} visite${day.visits > 1 ? 's' : ''}`} aria-label={`${day.day} : ${day.visits} visites`}>
-                  <div className="audience-bar-track"><i style={{ height: `${day.visits ? Math.max(5, (day.visits / max) * 100) : 0}%` }} /></div>
-                  <small>{i === 0 || i === audience.visits_by_day.length - 1 || Number(dayNumber) % 5 === 0 ? dayNumber : ''}</small>
-                </div>;
-              })}
-            </div>}
-          </div>
-          <div className="card dashboard-chart-card audience-products">
-            <div className="dashboard-card-head"><div><h3>Produits les plus consultés</h3><p className="muted small">Aujourd’hui · clics depuis le catalogue et pages produit vues</p></div><span className="dashboard-rank-badge">Top 5</span></div>
-            {audience.products_today.length === 0 ? <p className="dashboard-chart-empty">Aucun produit consulté pour le moment.</p> : <div className="audience-product-list">
-              {audience.products_today.map((p, i) => <div className="audience-product-row" key={p.slug}>
-                <span className="dashboard-product-rank">{i + 1}</span><b title={p.name}>{p.name}</b><span title={`${p.clicks} sessions ayant cliqué · ${p.views} pages produit vues`}><strong>{p.clicks}</strong> sessions · {p.views} vues</span>
-              </div>)}
-            </div>}
-            <p className="audience-footnote">Une session est comptée une fois par journée et par page ou produit. Elle représente une visite sur un navigateur, pas une personne identifiée.</p>
-          </div>
-        </div>
-      </section>}
-
-      {show('tb_installations') && <InstallStats />}
-
-      <div className="grid2">
-        {show('tb_argent') && <div className="card stack">
-          <h2 style={{ fontSize: 17 }}>Argent à récupérer</h2>
-          {cashByDriver.length === 0 ? <p className="muted small">Aucune livraison encaissée aujourd'hui.</p> : cashByDriver.map(({ d, total, n, returned }) => (
-            <div key={d.id} className="row" style={{ justifyContent: 'space-between' }}>
-              <span>{d.full_name} <span className="muted small">({n} livraison{n > 1 ? 's' : ''} à remettre · {fcfa(returned)} déjà remis)</span></span>
-              <b className="tab">{fcfa(total)}</b>
+            ))}
+          </div>}
+          {canAudience && <div className="dash-block">
+            <div className="dash-block-head"><h3>Audience de la boutique</h3><span className="audience-updated">Mise à jour chaque minute</span></div>
+            {audienceError && <div className="audience-error">Les statistiques ne sont pas disponibles. Vérifie que la migration Supabase 0008 est appliquée et que ton compte a accès au tableau de bord.</div>}
+            <div className="dash-stats">
+              <Stat icon="users" label="Visites aujourd’hui" value={audienceLoading ? '…' : audience.visits_today} sub={plural(audience.sessions_today, 'session')} />
+              <Stat icon="calendar" label="Visites ce mois" value={audienceLoading ? '…' : audience.visits_month} sub={plural(audience.sessions_month, 'session')} />
+              <Stat icon="chart" label="Audience cumulée" value={audienceLoading ? '…' : audience.visits_all_time} sub="pages vues au total" />
+              <Stat icon="target" label="Intérêt produits" value={audienceLoading ? '…' : audience.clicks_today} sub={`aujourd'hui · ${audience.clicks_month} ce mois`} />
             </div>
-          ))}
-        </div>}
-        {show('tb_paiements') && <div className="card stack">
-          <div className="row" style={{ justifyContent: 'space-between' }}><h2 style={{ fontSize: 17 }}>À verser aux livreurs</h2><Link className="small" to="/admin/paiements">Détail et règlements</Link></div>
-          {feesByDriver.length === 0 ? <p className="muted small">Aucun frais de livraison en attente aujourd'hui.</p> : feesByDriver.map(({ d, total, n }) => (
-            <div key={d.id} className="row" style={{ justifyContent: 'space-between' }}><span>{d.full_name} <span className="muted small">({n} non réglée{n > 1 ? 's' : ''})</span></span><b className="tab">{fcfa(total)}</b></div>
-          ))}
-        </div>}
-        {show('tb_sources') && <div className="card stack">
-          <h2 style={{ fontSize: 17 }}>D'où viennent les commandes</h2>
-          {s.bySource.length === 0 ? <p className="muted small">Pas encore de commande aujourd'hui.</p> : s.bySource.map(([src, n]) => (
-            <div key={src} className="stack" style={{ gap: 4 }}>
-              <div className="row small" style={{ justifyContent: 'space-between' }}><span>{SOURCE_LABEL[src] ?? src}</span><b>{n}</b></div>
-              <div className="rail" style={{ background: 'var(--lavande)' }}><i style={{ width: `${(n / s.received) * 100}%`, background: 'var(--violet)' }} /></div>
+            <div className="dashboard-charts">
+              <div className="card dashboard-chart-card">
+                <div className="dashboard-card-head"><div><h3>Visites par jour</h3><p className="muted small">Depuis le début du mois</p></div><span className="dashboard-chart-unit">Visites</span></div>
+                {audience.visits_by_day.length === 0 ? <p className="dashboard-chart-empty">Les premières visites apparaîtront ici.</p> : <div className="audience-bars" role="list" aria-label="Visites quotidiennes du mois">
+                  {audience.visits_by_day.map((day, i) => {
+                    const max = Math.max(1, ...audience.visits_by_day.map((point) => point.visits));
+                    const dayNumber = day.day.slice(-2);
+                    const todayKey = dakarDayKey(new Date());
+                    return <div className={`audience-bar-col ${day.day === todayKey ? 'today' : ''}`} key={day.day} role="listitem" title={`${day.day} : ${plural(day.visits, 'visite')}`} aria-label={`${day.day} : ${day.visits} visites`}>
+                      <div className="audience-bar-track"><i style={{ height: `${day.visits ? Math.max(5, (day.visits / max) * 100) : 0}%` }} /></div>
+                      <small>{i === 0 || i === audience.visits_by_day.length - 1 || Number(dayNumber) % 5 === 0 ? dayNumber : ''}</small>
+                    </div>;
+                  })}
+                </div>}
+              </div>
+              <div className="card dashboard-chart-card audience-products">
+                <div className="dashboard-card-head"><div><h3>Produits les plus regardés</h3><p className="muted small">Aujourd’hui</p></div><span className="dashboard-rank-badge">Top 5</span></div>
+                {audience.products_today.length === 0 ? <p className="dashboard-chart-empty">Aucun produit consulté pour le moment.</p> : <div className="audience-product-list">
+                  {audience.products_today.map((p, i) => <div className="audience-product-row" key={p.slug}>
+                    <span className="dashboard-product-rank">{i + 1}</span><b title={p.name}>{p.name}</b><span title={`${p.clicks} sessions ayant cliqué · ${p.views} pages produit vues`}><strong>{p.clicks}</strong> sessions · {p.views} vues</span>
+                  </div>)}
+                </div>}
+                <p className="audience-footnote">Une session = une visite sur un navigateur, comptée une fois par jour et par produit.</p>
+              </div>
             </div>
-          ))}
-        </div>}
-        {show('tb_stock') && <div className="card stack">
-          <h2 style={{ fontSize: 17 }}>Stock bas</h2>
-          {lowStock.length === 0 ? <p className="muted small">Tous les produits ont du stock.</p> : lowStock.map((p) => (
-            <div key={p.id} className="row small" style={{ justifyContent: 'space-between' }}>
-              <span>{p.name}</span><b style={{ color: 'var(--ko)' }}>{Math.max(0, p.stock - p.reserved)} dispo</b>
-            </div>
-          ))}
-        </div>}
-      </div>
-    </>
+          </div>}
+          {show('tb_installations') && <InstallStats />}
+        </Sector>
+      )}
+
+      {show('tb_stock') && (
+        <Sector id="stock" icon="box" title="Stock" hint="Produits en ligne dont le stock passe sous le seuil d'alerte." action={can(profile, 'produits') ? <Link className="dash-more" to="/admin/produits">Produits <Icon name="chevron" size={14} /></Link> : undefined}>
+          <div className="card dash-list">
+            {lowStock.length === 0 ? <div className="dash-allgood flat"><span><Icon name="check" size={18} /></span><div><b>Tout va bien</b><p>Tous les produits en ligne ont assez de stock.</p></div></div> : lowStock.map((p) => {
+              const left = Math.max(0, p.stock - p.reserved);
+              return <div key={p.id} className="dash-row"><span className={`dash-stock-dot ${left === 0 ? 'out' : ''}`} /><span className="dash-row-main"><b>{p.name}</b><small>alerte à {p.low_stock_alert}</small></span><b className={left === 0 ? 't-ko' : 't-warn'}>{left === 0 ? 'Épuisé' : `${left} dispo`}</b></div>;
+            })}
+          </div>
+        </Sector>
+      )}
+    </div>
+  );
+}
+
+const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('') || '?';
+
+function Sector({ id, icon, title, hint, action, children }: { id: string; icon: IconName; title: string; hint?: string; action?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="dash-sector" id={id} aria-labelledby={`${id}-t`}>
+      <header className="dash-sector-head">
+        <span className="dash-sector-ico"><Icon name={icon} size={18} /></span>
+        <div className="dash-sector-title"><h2 id={`${id}-t`}>{title}</h2>{hint && <p>{hint}</p>}</div>
+        {action}
+      </header>
+      {children}
+    </section>
+  );
+}
+
+function Stat({ icon, label, value, sub, tone, money, text, wide }: { icon: IconName; label: string; value: ReactNode; sub?: ReactNode; tone?: 'ok' | 'ko' | 'warn'; money?: boolean; text?: boolean; wide?: boolean }) {
+  return (
+    <div className={`stat ${tone ? `is-${tone}` : ''} ${wide ? 'stat-wide' : ''}`}>
+      <div className="stat-top"><span className="stat-ico"><Icon name={icon} size={15} /></span><span className="stat-l">{label}</span></div>
+      <span className={`stat-v ${money ? 'money' : ''} ${text ? 'text' : ''}`} title={typeof value === 'string' ? value : undefined}>{value}</span>
+      {sub && <span className="stat-s">{sub}</span>}
+    </div>
   );
 }
 
@@ -419,17 +525,14 @@ function InstallStats() {
     { k: 'Autre', n: st.autre, c: 'var(--orange)' },
   ] : [];
   return (
-    <section className="dashboard-insights install-insights">
-      <div className="dashboard-insights-head">
-        <div><h2>Installations de l’application</h2><p className="muted small">Appareils où {shopName()} est installée · données anonymes</p></div>
-        <span className="audience-updated">Actualisation automatique · 1 min</span>
-      </div>
+    <div className="dash-block">
+      <div className="dash-block-head"><h3>Installations de l’application</h3><span className="audience-updated">{shopName()} sur les téléphones</span></div>
       {err && <div className="audience-error">Chiffres indisponibles. Vérifie que la migration Supabase 0015 est appliquée.</div>}
-      <div className="dashboard-week-kpis audience-kpis">
-        <div className="kpi"><span className="l">Installée sur</span><span className="v">{v(st?.installed_total)}</span><span className="s">appareil{(st?.installed_total ?? 0) > 1 ? 's' : ''} au total</span></div>
-        <div className="kpi"><span className="l">Nouvelles installations</span><span className="v">{v(st?.installed_today)}</span><span className="s">aujourd’hui · {st?.installed_7d ?? 0} en 7 jours · {st?.installed_30d ?? 0} en 30 jours</span></div>
-        <div className="kpi"><span className="l">Toujours utilisée</span><span className="v">{v(st?.active_30d)}</span><span className="s">ouverte dans les 30 derniers jours</span></div>
-        <div className="kpi"><span className="l">Alertes acceptées</span><span className="v">{v(st?.push_on)}</span><span className="s">{st?.push_denied ?? 0} ont refusé · {st?.devices_total ?? 0} appareils venus</span></div>
+      <div className="dash-stats">
+        <Stat icon="download" label="Installée sur" value={v(st?.installed_total)} sub="appareils au total" />
+        <Stat icon="plus" label="Nouvelles" value={v(st?.installed_today)} sub={`aujourd’hui · ${st?.installed_7d ?? 0} en 7 j · ${st?.installed_30d ?? 0} en 30 j`} />
+        <Stat icon="check" label="Toujours utilisée" value={v(st?.active_30d)} sub="ouverte ces 30 derniers jours" />
+        <Stat icon="bell" label="Alertes acceptées" value={v(st?.push_on)} sub={`${st?.push_denied ?? 0} refus · ${st?.devices_total ?? 0} appareils venus`} />
       </div>
       <div className="dashboard-charts">
         <div className="card dashboard-chart-card">
@@ -461,6 +564,6 @@ function InstallStats() {
         </div>
       </div>
       <p className="audience-footnote">Un téléphone ne prévient pas quand l’application est désinstallée : « Toujours utilisée » donne le nombre réel d’appareils actifs.</p>
-    </section>
+    </div>
   );
 }
