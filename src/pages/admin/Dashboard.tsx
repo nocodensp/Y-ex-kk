@@ -5,7 +5,7 @@ import { useOrders } from '../../lib/useOrders';
 import { fcfa, SOURCE_LABEL, startOfToday } from '../../lib/format';
 import { Icon, Spinner, type IconName } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
-import { ALL_DASH, can, type DashPerm } from '../../lib/perms';
+import { ALL_DASH, can, type DashPerm, type Perm } from '../../lib/perms';
 import { EMPTY_STORE_ANALYTICS, loadStoreAnalytics, type StoreAnalytics } from '../../lib/storeAnalytics';
 import { useLiveRefresh } from '../../lib/useLiveRefresh';
 import { shopName } from '../../lib/settings';
@@ -213,6 +213,9 @@ export default function Dashboard() {
   const cashDue = cashByDriver.reduce((t, x) => t + x.total, 0);
   const feesDue = feesByDriver.reduce((t, x) => t + x.total, 0);
   const isAdmin = show('tb_activite') || show('tb_argent');
+  // un lien n'apparaît que si la personne peut ouvrir la page
+  const PAGE_PERM: Record<string, Perm> = { '/appels': 'appels', '/livraison': 'livraison', '/admin/commandes': 'commandes', '/admin/paiements': 'commandes', '/admin/produits': 'produits' };
+  const go = (to: string) => can(profile, PAGE_PERM[to] ?? 'tableau_de_bord');
   // la direction voit déjà tout dans « À faire » et « Aujourd'hui » : « Mon travail » est pour les livreurs et les appelants
   const showMine = !isAdmin && (wantDriver || wantAgent || show('tb_file_appels'));
 
@@ -268,11 +271,18 @@ export default function Dashboard() {
           ) : (
             <div className="dash-todos">
               {todos.map((t) => (
-                <Link key={t.key} to={t.to} className={`dash-todo ${t.tone}`}>
-                  <span className="dash-todo-ico"><Icon name={t.icon} size={18} /></span>
-                  <span className="dash-todo-txt"><b>{t.n}</b> {t.label}</span>
-                  <Icon name="chevron" size={16} />
-                </Link>
+                go(t.to) ? (
+                  <Link key={t.key} to={t.to} className={`dash-todo ${t.tone}`}>
+                    <span className="dash-todo-ico"><Icon name={t.icon} size={18} /></span>
+                    <span className="dash-todo-txt"><b>{t.n}</b> {t.label}</span>
+                    <Icon name="chevron" size={16} />
+                  </Link>
+                ) : (
+                  <div key={t.key} className={`dash-todo ${t.tone} static`}>
+                    <span className="dash-todo-ico"><Icon name={t.icon} size={18} /></span>
+                    <span className="dash-todo-txt"><b>{t.n}</b> {t.label}</span>
+                  </div>
+                )
               ))}
             </div>
           )}
@@ -285,7 +295,7 @@ export default function Dashboard() {
             <h3 className="dash-sub">Mes livraisons</h3>
             <div className="dash-stats">
               {show('tb_mes_livraisons') && <>
-                <Stat icon="truck" label="À livrer" value={driver.toDeliver} tone={driver.toDeliver ? 'warn' : undefined} sub={<Link to="/livraison">Ouvrir mes livraisons</Link>} />
+                <Stat icon="truck" label="À livrer" value={driver.toDeliver} tone={driver.toDeliver ? 'warn' : undefined} sub={go('/livraison') ? <Link to="/livraison">Ouvrir mes livraisons</Link> : 'à livrer maintenant'} />
                 <Stat icon="truck" label="En route" value={driver.enRoute} sub="colis partis" />
                 <Stat icon="check" label="Livrées aujourd'hui" value={driver.deliveredToday} sub={`${driver.deliveredWeek} cette semaine`} />
               </>}
@@ -303,7 +313,7 @@ export default function Dashboard() {
             <h3 className="dash-sub">Mes appels</h3>
             <div className="dash-stats">
               {show('tb_file_appels') && <>
-                <Stat icon="phone" label="Nouveaux à appeler" value={calls.fresh} tone={calls.fresh ? 'warn' : undefined} sub={calls.late ? <span className="t-ko">{calls.late} en attente depuis + de 30 min</span> : <Link to="/appels">Ouvrir les appels</Link>} />
+                <Stat icon="phone" label="Nouveaux à appeler" value={calls.fresh} tone={calls.fresh ? 'warn' : undefined} sub={calls.late ? <span className="t-ko">{calls.late} en attente depuis + de 30 min</span> : go('/appels') ? <Link to="/appels">Ouvrir les appels</Link> : 'aucun en retard'} />
                 <Stat icon="clock" label="À rappeler" value={calls.recall} sub={`${calls.recallNow} maintenant`} />
                 <Stat icon="alert" label="Échecs de livraison" value={calls.failed} tone={calls.failed ? 'ko' : undefined} sub="clients à recontacter" />
               </>}
@@ -346,7 +356,7 @@ export default function Dashboard() {
       )}
 
       {show('tb_ventes') && (
-        <Sector id="semaine" icon="chart" title="Ventes de la semaine" hint="Depuis lundi · calculé sur les livraisons terminées" action={<Link className="dash-more" to="/admin/commandes">Commandes <Icon name="chevron" size={14} /></Link>}>
+        <Sector id="semaine" icon="chart" title="Ventes de la semaine" hint="Depuis lundi · calculé sur les livraisons terminées" action={go('/admin/commandes') ? <Link className="dash-more" to="/admin/commandes">Commandes <Icon name="chevron" size={14} /></Link> : undefined}>
           <div className="dash-stats">
             <Stat wide icon="wallet" money label="Encaissé cette semaine" value={fcfa(sales.revenue)} sub={plural(sales.deliveries, 'livraison terminée', 'livraisons terminées')} />
             <Stat icon="calendar" label="Meilleur jour" value={sales.bestDay ? sales.bestDay.label : '—'} sub={sales.bestDay ? `${fcfa(sales.bestDay.revenue)} · ${plural(sales.bestDay.deliveries, 'livraison')}` : 'pas encore de livraison'} />
@@ -388,7 +398,7 @@ export default function Dashboard() {
       )}
 
       {(show('tb_argent') || show('tb_paiements')) && (
-        <Sector id="argent" icon="wallet" title="Argent" hint="Ce que les livreurs doivent remettre, et ce que la boutique leur doit." action={show('tb_paiements') ? <Link className="dash-more" to="/admin/paiements">Paiements <Icon name="chevron" size={14} /></Link> : undefined}>
+        <Sector id="argent" icon="wallet" title="Argent" hint="Ce que les livreurs doivent remettre, et ce que la boutique leur doit." action={go('/admin/paiements') ? <Link className="dash-more" to="/admin/paiements">Paiements <Icon name="chevron" size={14} /></Link> : undefined}>
           <div className="dash-cards">
             {show('tb_argent') && <div className="card dash-list">
               <div className="dash-list-head"><h3>À récupérer chez les livreurs</h3><b className="tab">{fcfa(cashDue)}</b></div>

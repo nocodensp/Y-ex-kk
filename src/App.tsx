@@ -27,7 +27,8 @@ import Rapport from './pages/admin/Rapport';
 import Rentabilite from './pages/admin/Rentabilite';
 import { useStaffNoindex } from './lib/seo';
 import { Apercu } from './pages/dev/Apercu';
-import { ShopSettings } from './pages/admin/Boutique';
+import BoutiquePage, { ShopSettings } from './pages/admin/Boutique';
+import NotifsPage from './pages/admin/CustomerNotifs';
 
 function SeoGuard() { useStaffNoindex(); return null; }
 
@@ -68,7 +69,9 @@ export default function App() {
             <Route path="/admin/seo" element={<StaffLayout need="seo"><Seo /></StaffLayout>} />
             <Route path="/admin/zones" element={<StaffLayout need="zones"><Zones /></StaffLayout>} />
             <Route path="/admin/tendances" element={<StaffLayout need="tendances"><Tendances /></StaffLayout>} />
-            <Route path="/admin/abonnement" element={<StaffLayout need="tendances"><Abonnement /></StaffLayout>} />
+            <Route path="/admin/abonnement" element={<StaffLayout need="abonnement"><Abonnement /></StaffLayout>} />
+            <Route path="/admin/boutique" element={<StaffLayout need="boutique"><BoutiquePage /></StaffLayout>} />
+            <Route path="/admin/notifications" element={<StaffLayout need="notifs_clients"><NotifsPage /></StaffLayout>} />
             <Route path="/admin/fournisseurs" element={<StaffLayout need="fournisseurs"><Fournisseurs /></StaffLayout>} />
             <Route path="/admin/marges" element={<StaffLayout need="fournisseurs"><Marges /></StaffLayout>} />
             <Route path="/admin/clients" element={<StaffLayout need="commandes"><ClientsRisque /></StaffLayout>} />

@@ -4,7 +4,7 @@ export type DashPerm =
   | 'tb_activite' | 'tb_argent' | 'tb_ventes' | 'tb_audience' | 'tb_installations' | 'tb_paiements' | 'tb_sources' | 'tb_stock'
   | 'tb_mes_livraisons' | 'tb_mon_argent' | 'tb_mes_gains'
   | 'tb_file_appels' | 'tb_mes_appels' | 'tb_mes_ventes';
-export type Perm = 'tableau_de_bord' | 'commandes' | 'appels' | 'livraison' | 'produits' | 'seo' | 'zones' | 'equipe' | 'tendances' | 'fournisseurs' | 'analyses' | 'abonnement' | DashPerm;
+export type Perm = 'tableau_de_bord' | 'commandes' | 'appels' | 'livraison' | 'produits' | 'seo' | 'zones' | 'equipe' | 'tendances' | 'fournisseurs' | 'analyses' | 'abonnement' | 'boutique' | 'notifs_clients' | DashPerm;
 
 export type DashGroup = 'boutique' | 'livreur' | 'appels';
 export const DASH_GROUPS: { key: DashGroup; label: string; help: string }[] = [
@@ -34,7 +34,7 @@ export const ALL_DASH: DashPerm[] = DASH_BLOCKS.map((b) => b.key);
 
 export const PERMS: { key: Perm; label: string; help: string; path: string; nav: string }[] = [
   { key: 'tableau_de_bord', label: 'Tableau de bord', help: 'Ouvre le tableau de bord. Les blocs visibles se choisissent un par un.', path: '/admin', nav: 'Tableau de bord' },
-  { key: 'commandes', label: 'Toutes les commandes', help: "Voit toutes les commandes, leur historique, et attribue les livreurs.", path: '/admin/commandes', nav: 'Commandes' },
+  { key: 'commandes', label: 'Toutes les commandes', help: "Voit toutes les commandes et attribue les livreurs. Donne aussi les paiements des livreurs et les clients à surveiller.", path: '/admin/commandes', nav: 'Commandes' },
   { key: 'appels', label: 'Appels clients', help: 'Rappelle les clients, confirme ou annule les commandes.', path: '/appels', nav: 'Appels' },
   { key: 'livraison', label: 'Livraisons', help: 'Voit uniquement ses colis et les marque livrés et payés.', path: '/livraison', nav: 'Mes livraisons' },
   { key: 'produits', label: 'Produits et stock', help: 'Crée et modifie les produits, prix, photos et stock.', path: '/admin/produits', nav: 'Produits et stock' },
@@ -42,9 +42,11 @@ export const PERMS: { key: Perm; label: string; help: string; path: string; nav:
   { key: 'zones', label: 'Zones de livraison', help: 'Modifie les quartiers et les frais de livraison.', path: '/admin/zones', nav: 'Zones' },
   { key: 'tendances', label: 'Tendances et analyse IA', help: 'Produits tendance par pays, calendrier des fêtes et saisons, recherches des clients, analyses IA.', path: '/admin/tendances', nav: 'Tendances' },
   { key: 'fournisseurs', label: 'Fournisseurs, achats et marges', help: 'Voit les prix d’achat, les fournisseurs, le stock à commander et les marges.', path: '/admin/fournisseurs', nav: 'Fournisseurs' },
-  { key: 'analyses', label: 'Analyses et rapports', help: 'Rentabilité par quartier et rapport de la semaine (chiffre, marge, refus).', path: '/admin/rapport', nav: 'Rapport' },
+  { key: 'analyses', label: 'Analyses et rapports', help: 'Rapport de la semaine et rentabilité par quartier (chiffre, marges, refus). Voit les prix d’achat pour calculer les marges.', path: '/admin/rapport', nav: 'Rapport' },
   { key: 'abonnement', label: 'Abonnement IA', help: 'Choisit la formule d’analyse IA, valide les paiements et relie le service.', path: '/admin/abonnement', nav: 'Abonnement IA' },
-  { key: 'equipe', label: "Gestion de l'équipe", help: 'Invite des membres et modifie leurs droits. Seul toi peux accorder ce droit.', path: '/admin/equipe', nav: 'Espace de travail' },
+  { key: 'boutique', label: 'Personnaliser la boutique', help: 'Change le nom, les phrases, le logo, l’icône, les couleurs, le contact et les horaires du site.', path: '/admin/boutique', nav: 'Personnalisation' },
+  { key: 'notifs_clients', label: 'Notifications clients', help: 'Écrit, programme et envoie les notifications aux clients qui ont installé l’application.', path: '/admin/notifications', nav: 'Notifications clients' },
+  { key: 'equipe', label: "Gestion de l'équipe", help: 'Invite des membres et modifie leurs droits. Seul toi peux accorder ce droit.', path: '/admin/equipe', nav: 'Équipe' },
 ];
 
 export const ROLE_LABEL: Record<Role, string> = { admin: 'Administrateur', agent: 'Téléconseiller', livreur: 'Livreur' };
@@ -95,6 +97,8 @@ export const NAV_LINKS: { group: NavGroupKey; perm: Perm; path: string; label: s
   { group: 'croissance', perm: 'analyses', path: '/admin/rapport', label: 'Rapport de la semaine', help: 'Chiffre, marge, meilleures ventes' },
   { group: 'croissance', perm: 'analyses', path: '/admin/rentabilite', label: 'Rentabilité par quartier', help: 'Où tu gagnes, où tu perds' },
   { group: 'reglages', perm: 'zones', path: '/admin/zones', label: 'Zones de livraison', help: 'Quartiers et frais' },
-  { group: 'reglages', perm: 'equipe', path: '/admin/equipe', label: 'Espace de travail', help: 'Équipe, droits, boutique' },
+  { group: 'reglages', perm: 'boutique', path: '/admin/boutique', label: 'Personnalisation', help: 'Nom, logo, couleurs, contact' },
+  { group: 'reglages', perm: 'notifs_clients', path: '/admin/notifications', label: 'Notifications clients', help: 'Messages envoyés aux clients' },
+  { group: 'reglages', perm: 'equipe', path: '/admin/equipe', label: 'Équipe', help: 'Membres, invitations, droits' },
   { group: 'reglages', perm: 'abonnement', path: '/admin/abonnement', label: 'Abonnement IA', help: 'Formule, paiements, connexion' },
 ];

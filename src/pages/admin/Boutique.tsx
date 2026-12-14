@@ -7,7 +7,7 @@ import {
   normalizeBrand, sameBrand, type Brand,
 } from '../../lib/brand';
 import { Icon } from '../../components/ui';
-import { DangerConfirm, Note, Panel } from '../../components/kit';
+import { DangerConfirm, Note, PageHeader, Panel } from '../../components/kit';
 
 type Slot = keyof Brand;
 const SLOTS: { k: Slot; label: string; help: string }[] = [
@@ -349,3 +349,13 @@ function Preview({ d }: { d: Draft }) {
   );
 }
 
+
+/** Page Réglages › Personnalisation */
+export default function BoutiquePage() {
+  return (
+    <>
+      <PageHeader icon="store" title="Personnalisation" subtitle="Le nom, le logo, les couleurs et les informations de contact du site." />
+      <ShopSettings />
+    </>
+  );
+}

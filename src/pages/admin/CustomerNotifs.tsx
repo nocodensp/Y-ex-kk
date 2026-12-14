@@ -1,3 +1,4 @@
+import { PageHeader } from '../../components/kit';
 import { useCallback, useEffect, useState } from 'react';
 import { supabase, errorMessage } from '../../lib/supabase';
 import { clientPushState, deviceId, enableClientPush, type ClientPush } from '../../lib/device';
@@ -303,5 +304,15 @@ function EditNotif({ n, onClose, onSaved }: { n: Notif; onClose: () => void; onS
       <button className="btn btn-primary btn-block" disabled={!title.trim() || !body.trim()} onClick={save}>Enregistrer</button>
       <button className="btn btn-ghost btn-block" onClick={onClose}>Annuler</button>
     </Modal>
+  );
+}
+
+/** Page Réglages › Notifications clients */
+export default function NotifsPage() {
+  return (
+    <>
+      <PageHeader icon="bell" title="Notifications clients" subtitle="Les messages envoyés aux clients qui ont installé l’application." />
+      <CustomerNotifs />
+    </>
   );
 }

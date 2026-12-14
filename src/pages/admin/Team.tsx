@@ -4,8 +4,6 @@ import { useAuth } from '../../lib/auth';
 import { ALL_DASH, DASH_BLOCKS, DASH_GROUPS, isPending, PERMS, ROLE_LABEL, ROLE_PRESET, type Perm } from '../../lib/perms';
 import { fcfa, phone as fmtPhone, publicOrigin, startOfToday, waLink } from '../../lib/format';
 import { Icon, Modal } from '../../components/ui';
-import { CustomerNotifs } from './CustomerNotifs';
-import { ShopSettings } from './Boutique';
 import { useLiveRefresh } from '../../lib/useLiveRefresh';
 import { shopName } from '../../lib/settings';
 
@@ -14,10 +12,10 @@ interface Invitation {
   created_at: string; expires_at: string; used_at: string | null; used_by: string | null;
 }
 
-type Tab = 'membres' | 'invitations' | 'boutique' | 'notifications' | 'guide';
+type Tab = 'membres' | 'invitations' | 'guide';
 const TABS: { k: Tab; l: string }[] = [
   { k: 'membres', l: 'Membres' }, { k: 'invitations', l: 'Invitations' },
-  { k: 'boutique', l: 'Boutique' }, { k: 'notifications', l: 'Notifications clients' }, { k: 'guide', l: 'Comment inviter' },
+  { k: 'guide', l: 'Comment inviter' },
 ];
 
 const inviteUrl = (token: string) => `${publicOrigin()}/rejoindre/${token}`;
@@ -81,7 +79,7 @@ export default function Team() {
     <>
       <div className="page-head">
         <div>
-          <h1>Espace de travail</h1>
+          <h1>Équipe</h1>
           <p className="muted small">{others.filter((p) => p.active && !isPending(p)).length + 1} membre{others.length ? 's' : ''} actif{others.length ? 's' : ''} · {pending.length} invitation{pending.length > 1 ? 's' : ''} en cours{requests.length > 0 ? ` · ${requests.length} accès à valider` : ''}</p>
         </div>
         <button className="btn btn-buy btn-sm" onClick={() => setInviting(true)}><Icon name="plus" /> Inviter quelqu'un</button>
@@ -197,8 +195,6 @@ export default function Team() {
         <InvitationsList invites={invites} nameOf={nameOf} zones={zones} isOwner={Boolean(me?.is_owner)} onChange={loadInvites} onNew={() => setInviting(true)} />
       )}
 
-      {tab === 'boutique' && <ShopSettings />}
-      {tab === 'notifications' && <CustomerNotifs />}
 
       {tab === 'guide' && (
         <div className="card stack guide">
