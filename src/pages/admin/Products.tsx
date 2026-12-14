@@ -243,6 +243,7 @@ function Editor({ product, others, categories, onClose, onSaved }: { product: Pr
     if (buyGetOn && (!(row.offer_buy! >= 1 && row.offer_buy! <= 20) || !(row.offer_get! >= 1 && row.offer_get! <= 20))) { setErr('Offre « achetez X, recevez Y » : indique des nombres entre 1 et 20.'); return; }
     if (giftOn && !row.gift_text) { setErr('Décris le cadeau offert, ou décoche l’option.'); return; }
     if (!row.name || !Number.isFinite(row.price) || row.price < 0) { setErr('Indique au moins le nom et le prix.'); return; }
+    if (row.old_price !== null && row.old_price <= row.price) { setErr('Le prix barré doit être plus élevé que le prix de vente, sinon laisse-le vide.'); return; }
     if (photos.length === 0 && active) { setErr('Ajoute au moins une photo avant de publier le produit.'); return; }
     if (photos.length > 4) { setErr('Quatre photos maximum par produit. Retire les photos en trop avant d’enregistrer.'); return; }
     if (row.video_url && !toEmbed(row.video_url)) { setErr('Lien vidéo non reconnu : colle le lien d\'une vidéo Facebook, YouTube, TikTok ou Instagram.'); return; }

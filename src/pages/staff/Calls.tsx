@@ -111,15 +111,14 @@ function Confirmed() {
   );
 }
 
-function History({ phone }: { phone: string }) {
+type Flag = { level: 'surveiller' | 'bloque'; note: string } | null;
+function History({ phone, flag }: { phone: string; flag: Flag }) {
   const [h, setH] = useState<{ total: number; livrees: number; annulees: number; echecs: number } | null>(null);
-  const [flag, setFlag] = useState<{ level: 'surveiller' | 'bloque'; note: string } | null>(null);
   useEffect(() => {
     supabase.rpc('customer_history', { p_phone: phone }).then(({ data }) => setH(data));
-    supabase.rpc('client_historique', { p_phone: phone }).then(({ data }) => setFlag((data as { flag?: { level: 'surveiller' | 'bloque'; note: string } } | null)?.flag ?? null));
   }, [phone]);
   const alertBox = flag
-    ? <div className={`alert ${flag.level === 'bloque' ? 'alert-ko' : 'alert-warn'}`}><b>{flag.level === 'bloque' ? 'Client signalé : ne plus livrer.' : 'Client à surveiller.'}</b>{flag.note ? ` ${flag.note}` : ''}</div>
+    ? <div className={`alert ${flag.level === 'bloque' ? 'alert-ko' : 'alert-warn'}`}><b>{flag.level === 'bloque' ? 'Client signalé : ne plus livrer. Annule la commande avec ce motif.' : 'Client à surveiller.'}</b>{flag.note ? ` ${flag.note}` : ''}</div>
     : h && h.echecs >= 2 ? <div className="alert alert-warn"><b>Attention :</b> ce client a déjà refusé {h.echecs} colis. Confirme bien l’adresse et l’heure, ou demande un acompte.</div> : null;
   if (!h || h.total <= 1) return <>{alertBox}<div className="hist"><span>Nouveau client</span></div></>;
   return (
@@ -142,6 +141,11 @@ function CallCard({ o, zones, members, me, onDone }: { o: Order; zones: Zone[]; 
   const [customFee, setCustomFee] = useState(o.zone_id ? '' : String(o.delivery_fee || ''));
   const [reason, setReason] = useState('');
   const [claimBusy, setClaimBusy] = useState(false);
+  const [flag, setFlag] = useState<Flag>(null);
+  useEffect(() => {
+    supabase.rpc('client_historique', { p_phone: o.customer_phone }).then(({ data }) => setFlag((data as { flag?: Flag } | null)?.flag ?? null));
+  }, [o.customer_phone]);
+  const blocked = flag?.level === 'bloque';
   const late = o.status === 'nouvelle' && minutesSince(o.created_at) > 30;
   const claimFresh = Boolean(o.call_claimed_at && Date.now() - new Date(o.call_claimed_at).getTime() < 15 * 60 * 1000);
   const owned = o.call_claimed_by === me && claimFresh;
@@ -191,7 +195,7 @@ function CallCard({ o, zones, members, me, onDone }: { o: Order; zones: Zone[]; 
         <Icon name="pin" size={16} /><span><b style={{ color: 'var(--encre)' }}>{o.zone_label}</b>{o.landmark ? ` — ${o.landmark}` : ''}{!o.zone_id ? ' · frais de livraison à fixer' : ''}</span>
       </div>
       {o.message && <div className="msg">« {o.message} »</div>}
-      <History phone={o.customer_phone} />
+      <History phone={o.customer_phone} flag={flag} />
       {claimedByOther ? <div className="alert alert-warn">Appel pris en charge par {claimName}. La réservation expire après 15 minutes.</div> : (
         <div className="actions">
           {!owned && <button className="btn btn-primary" onClick={claim} disabled={claimBusy}><Icon name="phone" /> {claimBusy ? 'Prise en charge…' : 'Prendre en charge cet appel'}</button>}
@@ -205,9 +209,9 @@ function CallCard({ o, zones, members, me, onDone }: { o: Order; zones: Zone[]; 
         <a className="btn btn-soft" href={waLink(o.customer_phone, `Bonjour ${o.customer_name}, c'est ${shopName()} pour votre commande ${o.ref} (${o.product_name}).`)} target="_blank" rel="noreferrer"><Icon name="wa" /> WhatsApp</a>
       </div>
       <div className="actions">
-        <button className="btn btn-ok" onClick={() => setMode('confirm')} disabled={busy}><Icon name="check" /> Confirmée</button>
+        {!blocked && <button className="btn btn-ok" onClick={() => setMode('confirm')} disabled={busy}><Icon name="check" /> Confirmée</button>}
         <button className="btn btn-soft" onClick={() => act('pas_de_reponse')} disabled={busy}>Pas de réponse</button>
-        <button className="btn btn-ko" onClick={() => setMode('cancel')} disabled={busy}><Icon name="x" /> Annuler</button>
+        <button className="btn btn-ko" onClick={() => { if (blocked) setReason('Client signalé : ne plus livrer'); setMode('cancel'); }} disabled={busy}><Icon name="x" /> Annuler</button>
       </div>
       </>
       )}
@@ -249,7 +253,7 @@ function CallCard({ o, zones, members, me, onDone }: { o: Order; zones: Zone[]; 
         <Modal label="Annuler la commande" onClose={() => setMode(null)}>
           <h2>Pourquoi annuler ?</h2>
           <div className="filters">
-            {CANCEL_REASONS.map((r) => <button key={r} type="button" className={`chip ${reason === r ? 'on' : ''}`} onClick={() => setReason(r)}>{r}</button>)}
+            {(blocked ? ['Client signalé : ne plus livrer', ...CANCEL_REASONS] : CANCEL_REASONS).map((r) => <button key={r} type="button" className={`chip ${reason === r ? 'on' : ''}`} onClick={() => setReason(r)}>{r}</button>)}
           </div>
           {err && <div className="alert alert-ko">{err}</div>}
           <button className="btn btn-ko btn-block" onClick={() => act('annuler')} disabled={busy || !reason}>Annuler la commande</button>
