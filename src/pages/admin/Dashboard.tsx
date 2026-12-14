@@ -213,6 +213,8 @@ export default function Dashboard() {
   const cashDue = cashByDriver.reduce((t, x) => t + x.total, 0);
   const feesDue = feesByDriver.reduce((t, x) => t + x.total, 0);
   const isAdmin = show('tb_activite') || show('tb_argent');
+  // la direction voit déjà tout dans « À faire » et « Aujourd'hui » : « Mon travail » est pour les livreurs et les appelants
+  const showMine = !isAdmin && (wantDriver || wantAgent || show('tb_file_appels'));
 
   // « À faire maintenant » : seulement ce qui demande une action, du plus urgent au moins urgent
   const todos: { key: string; tone: 'ko' | 'warn' | 'info'; icon: IconName; n: string; label: string; to: string }[] = [];
@@ -232,7 +234,7 @@ export default function Dashboard() {
 
   const sectors = [
     anyTodoBlock && { id: 'urgent', label: 'À faire' },
-    (wantDriver || wantAgent || show('tb_file_appels')) && { id: 'moi', label: 'Mon travail' },
+    showMine && { id: 'moi', label: 'Mon travail' },
     isAdmin && { id: 'jour', label: "Aujourd'hui" },
     show('tb_ventes') && { id: 'semaine', label: 'Semaine' },
     (show('tb_argent') || show('tb_paiements')) && { id: 'argent', label: 'Argent' },
@@ -277,7 +279,7 @@ export default function Dashboard() {
         </Sector>
       )}
 
-      {(wantDriver || wantAgent || show('tb_file_appels')) && (
+      {showMine && (
         <Sector id="moi" icon="users" title="Mon travail" hint="Tes propres chiffres, mis à jour en direct.">
           {wantDriver && <>
             <h3 className="dash-sub">Mes livraisons</h3>
@@ -485,10 +487,10 @@ function Sector({ id, icon, title, hint, action, children }: { id: string; icon:
 
 function Stat({ icon, label, value, sub, tone, money, text, wide }: { icon: IconName; label: string; value: ReactNode; sub?: ReactNode; tone?: 'ok' | 'ko' | 'warn'; money?: boolean; text?: boolean; wide?: boolean }) {
   return (
-    <div className={`stat ${tone ? `is-${tone}` : ''} ${wide ? 'stat-wide' : ''}`}>
-      <div className="stat-top"><span className="stat-ico"><Icon name={icon} size={15} /></span><span className="stat-l">{label}</span></div>
-      <span className={`stat-v ${money ? 'money' : ''} ${text ? 'text' : ''}`} title={typeof value === 'string' ? value : undefined}>{value}</span>
-      {sub && <span className="stat-s">{sub}</span>}
+    <div className={`dstat ${tone ? `is-${tone}` : ''} ${wide ? 'dstat-wide' : ''}`}>
+      <div className="dstat-top"><span className="dstat-ico"><Icon name={icon} size={15} /></span><span className="dstat-l">{label}</span></div>
+      <span className={`dstat-v ${money ? 'money' : ''} ${text ? 'text' : ''}`} title={typeof value === 'string' ? value : undefined}>{value}</span>
+      {sub && <span className="dstat-s">{sub}</span>}
     </div>
   );
 }
