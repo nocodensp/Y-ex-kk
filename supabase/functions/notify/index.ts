@@ -6,6 +6,7 @@
 // app_secrets, inaccessible depuis l'application : aucune clé n'est saisie à la main.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import * as webpush from 'jsr:@negrel/webpush@0.5.0';
+import { sendConversion, sendOrderWhatsApp, type OrderRow } from './metaClient.ts';
 
 const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 const CONTACT = 'https://yeexnakk.com';
@@ -124,6 +125,23 @@ async function sendCustomerQueue() {
   return total;
 }
 
+/** Message WhatsApp au client et événements Meta. Ne bloque jamais les notifications de l'équipe. */
+async function clientAndMeta(o: OrderRow & { product_id: string }) {
+  const tasks: Promise<string>[] = [];
+  const { data: p } = await sb.from('products').select('slug').eq('id', o.product_id).maybeSingle();
+  const order = { ...o, product_slug: p?.slug ?? null };
+  if (o.status === 'nouvelle' && !o.is_preorder) {
+    tasks.push(sendOrderWhatsApp(order), sendConversion(order, 'Purchase'));
+  } else if (o.status === 'precommande') {
+    tasks.push(sendConversion(order, 'Lead'));
+  } else if (o.status === 'confirmee') {
+    // une seule fois, même si le livreur change ensuite
+    const { error: dup } = await sb.from('push_log').insert({ key: `capi-confirm:${o.id}` });
+    if (!dup) tasks.push(sendConversion(order, 'CommandeConfirmee'));
+  }
+  for (const r of await Promise.allSettled(tasks)) console.log(o.ref, r.status === 'fulfilled' ? r.value : String(r.reason));
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
   try {
@@ -188,6 +206,9 @@ Deno.serve(async (req) => {
     const key = `${o.id}:${o.status}:${o.driver_id ?? '-'}`;
     const { error: dup } = await sb.from('push_log').insert({ key });
     if (dup) return json({ ok: true, skipped: 'déjà envoyé' });
+
+    // client : WhatsApp « commande reçue » ; Meta : achat puis confirmation (API Conversions)
+    await clientAndMeta(o as OrderRow & { product_id: string });
 
     const what = `${o.product_name} × ${o.quantity}${o.free_items ? ` (+${o.free_items} offert${o.free_items > 1 ? 's' : ''})` : ''}`;
     let ids: string[] = [];
