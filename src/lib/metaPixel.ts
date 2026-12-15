@@ -8,7 +8,7 @@
 type Fbq = ((...args: unknown[]) => void) & { callMethod?: (...a: unknown[]) => void; queue: unknown[]; loaded: boolean; version: string; push: Fbq };
 declare global { interface Window { fbq?: Fbq; _fbq?: Fbq } }
 
-const PIXEL_ID = (import.meta.env.VITE_META_PIXEL_ID as string | undefined)?.trim() || '966169629765662';
+const PIXEL_ID = (import.meta.env.VITE_META_PIXEL_ID as string | undefined)?.trim() || '1730083612007453';
 const CURRENCY = 'XOF';
 
 function enabledHere() {
