@@ -1,4 +1,6 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { useEffect } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { pixelPageView } from './lib/metaPixel';
 import { AuthProvider } from './lib/auth';
 import { isConfigured } from './lib/supabase';
 import Home from './pages/public/Home';
@@ -32,6 +34,13 @@ import NotifsPage from './pages/admin/CustomerNotifs';
 
 function SeoGuard() { useStaffNoindex(); return null; }
 
+/** Pixel Meta : seulement sur la boutique publique (accueil et pages produit), jamais sur les pages de l'équipe. */
+function MetaPixelPages() {
+  const { pathname } = useLocation();
+  useEffect(() => { if (pathname === '/' || pathname.startsWith('/p/')) pixelPageView(pathname); }, [pathname]);
+  return null;
+}
+
 function NotConfigured() {
   return (
     <div className="auth">
@@ -53,6 +62,7 @@ export default function App() {
       <AuthProvider>
         <BrowserRouter>
           <SeoGuard />
+          <MetaPixelPages />
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/p/:slug" element={<ProductPage />} />

@@ -12,6 +12,7 @@ import { isNetworkError, OUTBOX_RESULT, queueOrder, registerOrderBackgroundSync,
 import { cacheProducts, isFresh, markFresh, readCachedProduct, readCachedZones, replaceCachedZones, TTL } from '../../lib/publicCatalogCache';
 import { trackStoreEvent } from '../../lib/storeAnalytics';
 import { watchProduct } from '../../lib/device';
+import { pixelInitiateCheckout, pixelPurchase, pixelViewContent } from '../../lib/metaPixel';
 
 const OTHER = '__autre__';
 
@@ -39,13 +40,16 @@ export default function ProductPage() {
   const [tab, setTab] = useState<'desc' | 'usage' | 'video'>('desc');
   const settings = useSettings();
 
+  const viewed = useRef(false);
   useEffect(() => {
+    viewed.current = false;
     trackStoreEvent('page_view', slug);
     let active = true;
     const show = (prod: Product, z: Zone[]) => {
       setProduct(prod); setZones([...z].sort((a, b) => a.sort_order - b.sort_order)); setState('ready');
       const price = prod.flash_ends_at && new Date(prod.flash_ends_at) < new Date() && prod.flash_end_action === 'prix_normal' && prod.old_price ? prod.old_price : prod.price;
       const pct = price === prod.price && prod.old_price && prod.old_price > prod.price && !(prod.flash_ends_at && new Date(prod.flash_ends_at) < new Date()) ? Math.round((1 - prod.price / prod.old_price) * 100) : 0;
+      if (!viewed.current) { viewed.current = true; pixelViewContent({ slug: prod.slug, name: prod.name, price }); }
       setSeo({ title: `${prod.name} à ${fcfa(price)}${pct ? ` (−${pct} %)` : ''} — Dakar | ${shopName()}`, description: snippet(`${prod.name} à ${fcfa(price)}. ${prod.description} Livraison en 24 h à Dakar, paiement à la livraison.`), path: `/p/${prod.slug}` });
     };
     // 1) affichage immédiat depuis le téléphone ; 2) la base n'est consultée que si les données ont vieilli
@@ -97,6 +101,12 @@ export default function ProductPage() {
     return () => window.removeEventListener(OUTBOX_RESULT, onResult);
   }, [done]);
 
+  // commande enregistrée par la plateforme (tout de suite, ou plus tard si elle attendait le réseau) = « Achat » pour Meta
+  useEffect(() => {
+    if (done?.status !== 'sent' || !product) return;
+    pixelPurchase({ ref: done.ref, slug: product.slug, name: product.name, value: done.total, quantity: qty, preorder: done.preorder || product.availability === 'bientot' });
+  }, [done, product, qty]);
+
   const available = product ? Math.max(0, product.stock - product.reserved) : 0;
   const zone = zones.find((z) => z.id === form.zone);
   const offer = product ? offerOf(product, ended ? Date.now() + 1000 : Date.now()) : null;
@@ -135,6 +145,7 @@ export default function ProductPage() {
     setTouched(true);
     setError(null);
     if (Object.keys(problems).length) return;
+    if (product) pixelInitiateCheckout({ slug: product.slug, name: product.name, value: subtotal + fee, quantity: qty });
     setConfirming(true);
   }
 
