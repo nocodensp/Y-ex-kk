@@ -18,12 +18,12 @@ const SLOTS: { k: Slot; label: string; help: string }[] = [
 ];
 
 interface Draft {
-  shop_name: string; tagline: string; slogan: string; about: string; whatsapp: string; call_phone: string; address: string;
+  shop_name: string; tagline: string; slogan: string; about: string; whatsapp: string; call_phone: string; contact_email: string; address: string;
   facebook_url: string; tiktok_url: string; call_hours: string; delivery_promise: string;
   logo_url: string | null; icon_url: string | null; brand: Brand;
 }
 const fromSettings = (s: Settings): Draft => ({
-  shop_name: s.shop_name, tagline: s.tagline, slogan: s.slogan, about: s.about, whatsapp: s.whatsapp ? fmtPhone(s.whatsapp) : '', call_phone: s.call_phone ? fmtPhone(s.call_phone) : '',
+  shop_name: s.shop_name, tagline: s.tagline, slogan: s.slogan, about: s.about, whatsapp: s.whatsapp ? fmtPhone(s.whatsapp) : '', call_phone: s.call_phone ? fmtPhone(s.call_phone) : '', contact_email: s.contact_email ?? '',
   address: s.address, facebook_url: s.facebook_url ?? '', tiktok_url: s.tiktok_url ?? '', call_hours: s.call_hours, delivery_promise: s.delivery_promise,
   logo_url: s.logo_url, icon_url: s.icon_url, brand: normalizeBrand(s.brand),
 });
@@ -98,10 +98,12 @@ export function ShopSettings() {
     if (d.whatsapp.trim() && !w) { setMsg({ ok: false, t: 'Numéro WhatsApp sénégalais attendu : 77 123 45 67.' }); return; }
     const c = d.call_phone.trim() ? normalizePhone(d.call_phone) : null;
     if (d.call_phone.trim() && !c) { setMsg({ ok: false, t: 'Numéro à appeler : numéro sénégalais attendu, ex. 77 123 45 67.' }); return; }
+    const mail = d.contact_email.trim().toLowerCase();
+    if (mail && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(mail)) { setMsg({ ok: false, t: 'Adresse e-mail invalide, ex. contact@maboutique.com.' }); return; }
     const url = (v: string) => { const x = v.trim(); return !x ? null : /^https?:\/\//i.test(x) ? x : `https://${x}`; };
     setBusy(true);
     const { error } = await supabase.from('settings').update({
-      shop_name: d.shop_name.trim(), tagline: d.tagline.trim(), slogan: d.slogan.trim(), about: d.about.trim(), whatsapp: w, call_phone: c, address: d.address.trim(),
+      shop_name: d.shop_name.trim(), tagline: d.tagline.trim(), slogan: d.slogan.trim(), about: d.about.trim(), whatsapp: w, call_phone: c, contact_email: mail || null, address: d.address.trim(),
       facebook_url: url(d.facebook_url), tiktok_url: url(d.tiktok_url), call_hours: d.call_hours.trim(), delivery_promise: d.delivery_promise.trim(),
       logo_url: d.logo_url, icon_url: d.icon_url, brand: sameBrand(d.brand, DEFAULT_BRAND) ? {} : d.brand,
     }).eq('id', 1);
@@ -147,6 +149,8 @@ export function ShopSettings() {
               <small>Affiché sur la boutique et après chaque commande.</small></label>
             <label className="field"><span>Numéro à appeler</span><input className="input" value={d.call_phone} inputMode="tel" placeholder="Vide = numéro WhatsApp" onChange={(e) => set('call_phone', e.target.value)} />
               <small>Bas de page : « Besoin d’aide ? Appelle-nous ».</small></label>
+            <label className="field"><span>E-mail de contact</span><input className="input" type="email" value={d.contact_email} placeholder="contact@yeexnakk.com" onChange={(e) => set('contact_email', e.target.value)} />
+              <small>Bas de page : les clients peuvent t’écrire. Vide = pas d’e-mail affiché.</small></label>
             <label className="field full"><span>Adresse ou zone couverte</span><input className="input" value={d.address} placeholder="Dakar, Sénégal" onChange={(e) => set('address', e.target.value)} /></label>
             <label className="field"><span>Page Facebook <em className="muted">(facultatif)</em></span><input className="input" value={d.facebook_url} placeholder="facebook.com/ma-boutique" onChange={(e) => set('facebook_url', e.target.value)} /></label>
             <label className="field"><span>Compte TikTok <em className="muted">(facultatif)</em></span><input className="input" value={d.tiktok_url} placeholder="tiktok.com/@ma-boutique" onChange={(e) => set('tiktok_url', e.target.value)} /></label>

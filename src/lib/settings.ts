@@ -6,7 +6,10 @@ import { applyBrand, brandState, normalizeBrand, type Brand } from './brand';
 export interface Settings {
   shop_name: string; whatsapp: string | null; call_hours: string; delivery_promise: string;
   /** numéro à appeler affiché dans le pied de page (sinon le numéro WhatsApp) */
-  call_phone: string | null; address: string; facebook_url: string | null; tiktok_url: string | null;
+  call_phone: string | null;
+  /** adresse e-mail de contact (bas de page) */
+  contact_email: string | null;
+  address: string; facebook_url: string | null; tiktok_url: string | null;
   /** phrase sous le nom (titre des pages, pied de page) */
   tagline: string;
   /** phrase d'accroche du pied de page */
@@ -25,7 +28,7 @@ const FALLBACK: Settings = {
   whatsapp: (import.meta.env.VITE_SHOP_WHATSAPP as string | undefined) || null,
   call_hours: 'Lun–Sam, 9 h–21 h',
   delivery_promise: 'Livraison en 24 h à Dakar',
-  call_phone: null, address: 'Dakar, Sénégal', facebook_url: null, tiktok_url: null,
+  call_phone: null, contact_email: 'contact@yeexnakk.com', address: 'Dakar, Sénégal', facebook_url: null, tiktok_url: null,
   tagline: 'Ventes flash à Dakar', slogan: 'Qui tarde, perd.', about: 'Ventes flash chaque jour, livrées chez toi.', logo_url: null, icon_url: null, brand: normalizeBrand(null),
 };
 

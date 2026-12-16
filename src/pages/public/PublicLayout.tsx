@@ -40,6 +40,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
             <h3>Besoin d'aide ?</h3>
             {call && <a className="foot-call" href={telLink(call)}><Icon name="phone" size={18} /><span><small>Appelle-nous</small><b className="tab">{fmtPhone(call)}</b></span></a>}
             {s.whatsapp && <a className="foot-link" href={waLink(s.whatsapp)} target="_blank" rel="noreferrer"><Icon name="wa" size={16} /> Écrire sur WhatsApp</a>}
+            {s.contact_email && <a className="foot-link" href={`mailto:${s.contact_email}`}><Icon name="mail" size={16} /> {s.contact_email}</a>}
             <p className="foot-muted"><Icon name="clock" size={14} /> {s.call_hours}</p>
           </div>
           <div className="foot-col">

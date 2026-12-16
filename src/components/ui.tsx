@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import type { OrderStatus } from '../lib/supabase';
 import { STATUS_LABEL } from '../lib/format';
 
-export type IconName = 'search' | 'info' | 'up' | 'users' | 'calendar' | 'tag' | 'download' | 'refresh' | 'external' | 'alert' | 'target' | 'sun' | 'key' | 'edit' | 'trash' | 'bolt' | 'phone' | 'wa' | 'truck' | 'wallet' | 'shield' | 'check' | 'x' | 'pin' | 'msg' | 'back' | 'bell' | 'copy' | 'logout' | 'plus' | 'clock' | 'store' | 'home' | 'cart' | 'box' | 'chart' | 'gear' | 'spark' | 'chevron' | 'down';
+export type IconName = 'search' | 'info' | 'up' | 'users' | 'calendar' | 'tag' | 'download' | 'refresh' | 'external' | 'alert' | 'target' | 'sun' | 'key' | 'edit' | 'trash' | 'bolt' | 'phone' | 'wa' | 'truck' | 'wallet' | 'shield' | 'check' | 'x' | 'pin' | 'msg' | 'mail' | 'back' | 'bell' | 'copy' | 'logout' | 'plus' | 'clock' | 'store' | 'home' | 'cart' | 'box' | 'chart' | 'gear' | 'spark' | 'chevron' | 'down';
 
 const PATHS: Record<IconName, ReactNode> = {
   search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></>,
@@ -31,6 +31,7 @@ const PATHS: Record<IconName, ReactNode> = {
   x: <path d="M6 6l12 12M18 6 6 18" />,
   pin: <><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></>,
   msg: <path d="M4 5h16v11H8l-4 4z" />,
+  mail: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>,
   back: <path d="M15 5l-7 7 7 7" />,
   bell: <><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z" /><path d="M10 21h4" /></>,
   copy: <><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" /></>,
