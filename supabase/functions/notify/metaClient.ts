@@ -90,3 +90,24 @@ export async function sendConversion(o: OrderRow, eventName: 'Purchase' | 'Lead'
   if (!res.ok) return `capi ${eventName}: erreur ${res.status} ${(await res.text()).slice(0, 300)}`;
   return `capi ${eventName}: envoyé`;
 }
+
+/** Rappel de crédit au client, modèle WhatsApp « rappel_credit » (catégorie Utilité, à faire valider par Meta).
+ *  Paramètres dans l'ordre : prénom, boutique, reste à payer, produits, date prévue. */
+export async function sendCreditReminder(c: { client_name: string; phone: string; items: string; rest: number; due_on: string }, shop: string): Promise<string> {
+  const token = Deno.env.get('WHATSAPP_TOKEN');
+  const phoneId = Deno.env.get('WHATSAPP_PHONE_NUMBER_ID');
+  if (!token || !phoneId) return 'whatsapp: non configuré';
+  const template = Deno.env.get('WHATSAPP_CREDIT_TEMPLATE') || 'rappel_credit';
+  const date = new Date(`${c.due_on}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+  const params = [firstName(c.client_name), shop.slice(0, 60), fcfa(c.rest), c.items.slice(0, 120), date];
+  const res = await fetch(`${GRAPH}/${phoneId}/messages`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      messaging_product: 'whatsapp', to: intl(c.phone), type: 'template',
+      template: { name: template, language: { code: 'fr' }, components: [{ type: 'body', parameters: params.map((text) => ({ type: 'text', text })) }] },
+    }),
+  });
+  if (!res.ok) return `whatsapp: erreur ${res.status} ${(await res.text()).slice(0, 300)}`;
+  return 'whatsapp: envoyé';
+}

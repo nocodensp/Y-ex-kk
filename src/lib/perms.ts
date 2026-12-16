@@ -4,7 +4,7 @@ export type DashPerm =
   | 'tb_activite' | 'tb_argent' | 'tb_ventes' | 'tb_audience' | 'tb_installations' | 'tb_paiements' | 'tb_sources' | 'tb_stock'
   | 'tb_mes_livraisons' | 'tb_mon_argent' | 'tb_mes_gains'
   | 'tb_file_appels' | 'tb_mes_appels' | 'tb_mes_ventes';
-export type Perm = 'tableau_de_bord' | 'commandes' | 'appels' | 'livraison' | 'produits' | 'seo' | 'zones' | 'equipe' | 'tendances' | 'fournisseurs' | 'analyses' | 'abonnement' | 'boutique' | 'notifs_clients' | DashPerm;
+export type Perm = 'tableau_de_bord' | 'commandes' | 'appels' | 'livraison' | 'produits' | 'seo' | 'zones' | 'equipe' | 'tendances' | 'fournisseurs' | 'analyses' | 'abonnement' | 'boutique' | 'notifs_clients' | 'credits' | DashPerm;
 
 export type DashGroup = 'boutique' | 'livreur' | 'appels';
 export const DASH_GROUPS: { key: DashGroup; label: string; help: string }[] = [
@@ -36,6 +36,7 @@ export const PERMS: { key: Perm; label: string; help: string; path: string; nav:
   { key: 'tableau_de_bord', label: 'Tableau de bord', help: 'Ouvre le tableau de bord. Les blocs visibles se choisissent un par un.', path: '/admin', nav: 'Tableau de bord' },
   { key: 'commandes', label: 'Toutes les commandes', help: "Voit toutes les commandes et attribue les livreurs. Donne aussi les paiements des livreurs et les clients à surveiller.", path: '/admin/commandes', nav: 'Commandes' },
   { key: 'appels', label: 'Appels clients', help: 'Rappelle les clients, confirme ou annule les commandes.', path: '/appels', nav: 'Appels' },
+  { key: 'credits', label: 'Crédits clients', help: 'Note les produits donnés à crédit, les dates de paiement promises, les remboursements, et envoie les rappels.', path: '/admin/credits', nav: 'Crédits clients' },
   { key: 'livraison', label: 'Livraisons', help: 'Voit uniquement ses colis et les marque livrés et payés.', path: '/livraison', nav: 'Mes livraisons' },
   { key: 'produits', label: 'Produits et stock', help: 'Crée et modifie les produits, prix, photos et stock.', path: '/admin/produits', nav: 'Produits et stock' },
   { key: 'seo', label: 'SEO et référencement', help: 'Voit le score SEO des produits, les positions sur Google, l’autorité du site et les concurrents.', path: '/admin/seo', nav: 'SEO' },
@@ -52,7 +53,7 @@ export const PERMS: { key: Perm; label: string; help: string; path: string; nav:
 export const ROLE_LABEL: Record<Role, string> = { admin: 'Administrateur', agent: 'Téléconseiller', livreur: 'Livreur' };
 
 export const ROLE_PRESET: Record<Role, Perm[]> = {
-  admin: ['tableau_de_bord', ...DASH_BLOCKS.filter((b) => b.group === 'boutique').map((b) => b.key), 'commandes', 'appels', 'produits', 'seo', 'zones', 'tendances', 'fournisseurs', 'analyses'],
+  admin: ['tableau_de_bord', ...DASH_BLOCKS.filter((b) => b.group === 'boutique').map((b) => b.key), 'commandes', 'appels', 'produits', 'seo', 'zones', 'tendances', 'fournisseurs', 'analyses', 'credits'],
   agent: ['appels', 'tableau_de_bord', 'tb_file_appels', 'tb_mes_appels', 'tb_mes_ventes'],
   livreur: ['livraison', 'tableau_de_bord', 'tb_mes_livraisons', 'tb_mon_argent', 'tb_mes_gains'],
 };
@@ -88,6 +89,7 @@ export const NAV_LINKS: { group: NavGroupKey; perm: Perm; path: string; label: s
   { group: 'ventes', perm: 'appels', path: '/appels', label: 'Appels', help: 'Confirmer les commandes par téléphone' },
   { group: 'ventes', perm: 'livraison', path: '/livraison', label: 'Mes livraisons', help: 'Mes colis à livrer' },
   { group: 'ventes', perm: 'commandes', path: '/admin/paiements', label: 'Paiements livreurs', help: 'Frais dus et argent remis' },
+  { group: 'ventes', perm: 'credits', path: '/admin/credits', label: 'Crédits clients', help: 'Qui doit payer, quand, rappels' },
   { group: 'ventes', perm: 'commandes', path: '/admin/clients', label: 'Clients à surveiller', help: 'Refus répétés, numéros bloqués' },
   { group: 'catalogue', perm: 'produits', path: '/admin/produits', label: 'Produits et stock', help: 'Fiches, prix, photos, kit pub' },
   { group: 'catalogue', perm: 'fournisseurs', path: '/admin/fournisseurs', label: 'Fournisseurs et achats', help: 'Stock à commander, achats, fournisseurs' },

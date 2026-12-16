@@ -1635,3 +1635,8 @@ html, body { overflow-x: clip; }
   -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; touch-action: pan-x pan-y; }
 .segmented:not(.seg-fit) > *, .filters-scroll > *, .dash-jump > *, .cat-chips > *, .cats > *, .thumbs > * { flex-shrink: 0; touch-action: pan-x pan-y; }
 @media (hover: none) { .segmented button:active, .filters-scroll > *:active, .dash-jump > *:active, .cat-chips > *:active, .cats > *:active { transform: none; } }
+
+/* ---------------------------------------------------------------- crédits clients */
+.credit-remind-list { display: grid; gap: 8px; }
+.credit-remind { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--ligne); border-radius: var(--r-md); background: #fff; }
+.credit-remind .risk-badge { margin-left: 6px; }

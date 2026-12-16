@@ -25,6 +25,7 @@ import Abonnement from './pages/admin/Abonnement';
 import Fournisseurs from './pages/admin/Fournisseurs';
 import Marges from './pages/admin/Marges';
 import ClientsRisque from './pages/admin/ClientsRisque';
+import Credits from './pages/admin/Credits';
 import Rapport from './pages/admin/Rapport';
 import Rentabilite from './pages/admin/Rentabilite';
 import { useStaffNoindex } from './lib/seo';
@@ -85,6 +86,7 @@ export default function App() {
             <Route path="/admin/fournisseurs" element={<StaffLayout need="fournisseurs"><Fournisseurs /></StaffLayout>} />
             <Route path="/admin/marges" element={<StaffLayout need="fournisseurs"><Marges /></StaffLayout>} />
             <Route path="/admin/clients" element={<StaffLayout need="commandes"><ClientsRisque /></StaffLayout>} />
+            <Route path="/admin/credits" element={<StaffLayout need="credits"><Credits /></StaffLayout>} />
             <Route path="/admin/rapport" element={<StaffLayout need="analyses"><Rapport /></StaffLayout>} />
             <Route path="/admin/rentabilite" element={<StaffLayout need="analyses"><Rentabilite /></StaffLayout>} />
             {import.meta.env.DEV && ([['tendances', <Tendances />], ['abonnement', <Abonnement />], ['fournisseurs', <Fournisseurs />], ['marges', <Marges />], ['clients', <ClientsRisque />], ['rapport', <Rapport />], ['rentabilite', <Rentabilite />], ['boutique', <ShopSettings />]] as const).map(([k, el]) =>

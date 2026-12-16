@@ -6,7 +6,7 @@
 // app_secrets, inaccessible depuis l'application : aucune clé n'est saisie à la main.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import * as webpush from 'jsr:@negrel/webpush@0.5.0';
-import { sendConversion, sendOrderWhatsApp, type OrderRow } from './metaClient.ts';
+import { sendConversion, sendCreditReminder, sendOrderWhatsApp, type OrderRow } from './metaClient.ts';
 
 const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 const CONTACT = 'https://yeexnakk.com';
@@ -183,6 +183,45 @@ Deno.serve(async (req) => {
         url: '/livraison', tag: `recu-${o.id}`,
       });
       return json({ ok: true, sent });
+    }
+    if (body.event === 'credits_due') {
+      // chaque matin : crédits clients à encaisser
+      const parts = [
+        body.late ? `${body.late} en retard (${fcfa(Number(body.late_amount) || 0)})` : '',
+        body.today ? `${body.today} à payer aujourd'hui` : '',
+        body.soon ? `${body.soon} bientôt` : '',
+      ].filter(Boolean);
+      const ids = await recipients((p) => hasPerm(p, 'credits'));
+      const sent = await send(ids, {
+        title: 'Crédits clients à encaisser', body: `${parts.join(' · ')} — envoie les rappels en un geste.`,
+        url: '/admin/credits', tag: 'credits-du-jour',
+      });
+      return json({ ok: true, sent });
+    }
+    if (body.event === 'credits_auto') {
+      // rappels automatiques par WhatsApp (seulement quand l'API WhatsApp est branchée)
+      const [{ data: s }, { data: shop }] = await Promise.all([
+        sb.from('credit_settings').select('remind_days_before, repeat_every_days').eq('id', 1).single(),
+        sb.from('settings').select('shop_name').eq('id', 1).maybeSingle(),
+      ]);
+      const today = new Date().toISOString().slice(0, 10);
+      const limit = new Date(Date.now() + (s?.remind_days_before ?? 1) * 86400000).toISOString().slice(0, 10);
+      const { data: list } = await sb.from('credits').select('id, client_name, phone, items, amount, paid_amount, due_on, last_reminded_at, reminders_count')
+        .eq('status', 'en_cours').eq('auto_remind', true).lte('due_on', limit);
+      const repeatMs = (s?.repeat_every_days ?? 2) * 86400000 - 3600000;
+      const results: string[] = [];
+      for (const c of list ?? []) {
+        if (c.last_reminded_at && Date.now() - new Date(c.last_reminded_at).getTime() < repeatMs) continue;
+        const { error: dupC } = await sb.from('push_log').insert({ key: `credit:${c.id}:${today}` });
+        if (dupC) continue;
+        const r = await sendCreditReminder({ ...c, rest: c.amount - c.paid_amount }, shop?.shop_name ?? 'la boutique');
+        results.push(r);
+        if (r === 'whatsapp: envoyé') {
+          await sb.from('credits').update({ reminders_count: (c.reminders_count ?? 0) + 1, last_reminded_at: new Date().toISOString() }).eq('id', c.id);
+        }
+      }
+      console.log('rappels crédits', results);
+      return json({ ok: true, results });
     }
     if (member_id) {
       // quelqu'un vient de créer son compte avec un lien d'invitation : il attend une validation
