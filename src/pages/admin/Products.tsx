@@ -2,11 +2,11 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { supabase, errorMessage, type Product } from '../../lib/supabase';
 import { fcfa, publicOrigin, slugify } from '../../lib/format';
 import { scoreOf, scoreProduct } from '../../lib/seoScore';
-import { SeoBadge, SeoScorePanel } from '../../components/SeoScore';
+import { SeoBadge, SeoFieldHint, SeoScorePanel } from '../../components/SeoScore';
 import { PRODUCT_CATEGORIES } from '../../lib/categories';
 import { toEmbed } from '../../lib/video';
 import { Empty, Icon, Modal, Spinner } from '../../components/ui';
-import { compress } from '../../lib/image';
+import { PRODUCT_PHOTO, squareProductPhoto } from '../../lib/image';
 import Banners from './Banners';
 import { useLiveRefresh } from '../../lib/useLiveRefresh';
 import { KitPub } from '../../components/KitPub';
@@ -199,17 +199,22 @@ function Editor({ product, others, categories, onClose, onSaved }: { product: Pr
     const selected = Array.from(files);
     const batch = selected.slice(0, remaining);
     const added: string[] = [];
+    let tooSmall = 0;
     setBusy(true); setErr(null);
     try {
       const folder = slug || slugify(name) || 'produit';
       for (const f of batch) {
-        const blob = await compress(f);
+        const { blob, small } = await squareProductPhoto(f);
+        if (small) tooSmall++;
         const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.jpg`;
         const { error } = await supabase.storage.from('produits').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
         if (error) throw error;
         added.push(supabase.storage.from('produits').getPublicUrl(path).data.publicUrl);
       }
-      if (selected.length > remaining) setPhotoNotice(`Quatre photos maximum : les ${remaining} premières ont été ajoutées.`);
+      const notes: string[] = [];
+      if (selected.length > remaining) notes.push(`Quatre photos maximum : les ${remaining} premières ont été ajoutées.`);
+      if (tooSmall) notes.push(`${tooSmall > 1 ? `${tooSmall} photos sont petites` : 'Une photo est petite'} (moins de ${PRODUCT_PHOTO.min} px) : elle risque d’être floue. Utilise si possible une photo plus grande.`);
+      setPhotoNotice(notes.length ? notes.join(' ') : null);
     } catch (e) { setErr(errorMessage(e)); }
     finally { if (added.length) setPhotos((p) => [...p, ...added]); setBusy(false); }
   }
@@ -257,6 +262,9 @@ function Editor({ product, others, categories, onClose, onSaved }: { product: Pr
     onSaved();
   }
 
+  // score SEO recalculé à chaque frappe, affiché sous chaque champ concerné
+  const seo = scoreProduct({ name, slug: slug || slugify(name), description: desc, usage_notes: usage, category, price: Number(price || 0), old_price: oldPrice ? Number(oldPrice) : null, photos: photos.length, video_url: video, keyword, others });
+
   return (
     <Modal label={product ? 'Modifier le produit' : 'Nouveau produit'} onClose={onClose} wide>
       <form className="product-editor-form" onSubmit={save}>
@@ -264,11 +272,18 @@ function Editor({ product, others, categories, onClose, onSaved }: { product: Pr
         <div className="stack product-editor-body">
         <label className="field"><span>Nom du produit</span>
           <input className="input" value={name} onChange={(e) => { setName(e.target.value); if (!product) setSlug(slugify(e.target.value)); }} required placeholder="Ventilateur sur pied 16 pouces" />
+          {name.trim() && <SeoFieldHint result={seo} keys={['nom']} />}
+        </label>
+        <label className="field"><span>Mot-clé principal (référencement)</span>
+          <input className="input" value={keyword} maxLength={80} onChange={(e) => setKeyword(e.target.value)} placeholder="mixeur Moulinex" />
+          <small>Les 2 à 4 mots qu'un client taperait sur Google pour trouver ce produit. Mets-les dans le nom et au début de la description.</small>
+          {(keyword.trim() || name.trim()) && <SeoFieldHint result={seo} keys={['motcle']} />}
         </label>
         <CategoryField value={category} onChange={setCategory} options={[...new Set([...categories, ...DEFAULT_CATEGORIES])]} />
         <label className="field"><span>Lien</span>
           <input className="input" value={slug} onChange={(e) => setSlug(slugify(e.target.value))} placeholder="ventilateur-16" />
           <small>yeexnakk…/p/{slug || '…'}</small>
+          {(slug || name.trim()) && <SeoFieldHint result={seo} keys={['lien']} />}
         </label>
         <div className="field"><span>Disponibilité</span>
           <div className="segmented seg-fit" role="radiogroup" aria-label="Disponibilité">
@@ -344,9 +359,11 @@ function Editor({ product, others, categories, onClose, onSaved }: { product: Pr
         </fieldset>
         <label className="field"><span>Description</span>
           <textarea className="textarea" value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Marque, modèle, caractéristiques utiles, garantie…" />
+          {desc.trim() && <SeoFieldHint result={seo} keys={['description']} />}
         </label>
         <label className="field"><span>Comment l'utiliser (facultatif)</span>
           <textarea className="textarea" value={usage} onChange={(e) => setUsage(e.target.value)} placeholder={'1. Brancher le ventilateur\n2. Choisir la vitesse…'} />
+          {usage.trim() && <SeoFieldHint result={seo} keys={['usage']} />}
         </label>
         <label className="field"><span>Vidéo du produit (facultatif)</span>
           <input className="input" value={video} onChange={(e) => setVideo(e.target.value)} placeholder="https://www.facebook.com/…/videos/…" />
@@ -375,14 +392,11 @@ function Editor({ product, others, categories, onClose, onSaved }: { product: Pr
                 </label>
               : <span className="small muted">Maximum atteint</span>}
           </div>
-          <small>{photos.length}/4 photo(s). Il faut au moins une photo pour publier. La première est la photo principale.</small>
+          <small>{photos.length}/4 photo(s). Il faut au moins une photo pour publier. La première est la photo principale.<br /><b>Format recommandé : photo carrée de {PRODUCT_PHOTO.side} × {PRODUCT_PHOTO.side} px</b> (au moins {PRODUCT_PHOTO.min} × {PRODUCT_PHOTO.min}), produit bien centré sur fond uni. Les autres formats sont mis au carré automatiquement, sans être coupés.</small>
           {photoNotice && <small className="muted" role="status">{photoNotice}</small>}
+          <SeoFieldHint result={seo} keys={['photos']} />
         </div>
-        <label className="field"><span>Mot-clé principal (référencement)</span>
-          <input className="input" value={keyword} maxLength={80} onChange={(e) => setKeyword(e.target.value)} placeholder="mixeur Moulinex" />
-          <small>Les 2 à 4 mots qu'un client taperait sur Google pour trouver ce produit. Mets-les dans le nom et au début de la description.</small>
-        </label>
-        <SeoScorePanel result={scoreProduct({ name, slug: slug || slugify(name), description: desc, usage_notes: usage, category, price: Number(price || 0), old_price: oldPrice ? Number(oldPrice) : null, photos: photos.length, video_url: video, keyword, others })}
+        <SeoScorePanel result={seo}
           slug={slug || slugify(name)} name={name} price={Number(price || 0)} description={desc} />
         <label className="row small" style={{ gap: 8 }}><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} /> Visible en ligne</label>
         <label className="right" style={{ cursor: 'pointer' }}>

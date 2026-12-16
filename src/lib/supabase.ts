@@ -20,7 +20,7 @@ export const supabase = createClient(url || 'http://localhost', key || 'missing'
 export type Role = 'admin' | 'agent' | 'livreur';
 export type OrderStatus = 'precommande' | 'nouvelle' | 'a_rappeler' | 'confirmee' | 'en_route' | 'livree' | 'annulee' | 'echec';
 
-export interface Zone { id: string; name: string; delivery_fee: number; sort_order: number; active: boolean }
+export interface Zone { id: string; name: string; delivery_fee: number; sort_order: number; active: boolean; center_lat: number | null; center_lng: number | null; radius_m: number }
 
 export interface Product {
   /** mot-clé principal choisi pour le référencement */
@@ -93,6 +93,8 @@ const ERRORS: Record<string, string> = {
   STOCK_INSUFFISANT: "Il n'en reste pas assez en stock pour cette quantité.",
   TROP_DE_COMMANDES: "Tu as déjà passé plusieurs commandes aujourd'hui. On t'appelle très vite.",
   ZONE_INVALIDE: 'Choisis ton quartier dans la liste.',
+  LOCALISATION_REQUISE: 'Démarre ta tournée et autorise la localisation pour livrer : la boutique doit voir où tu en es.',
+  COLIS_EN_COURS: 'Tu as encore des colis à livrer : livre-les ou signale un échec avant de terminer ta tournée.',
   ZONE_MANQUANTE: 'Indique ton quartier.',
   ACCES_REFUSE: "Tu n'as pas accès à cette action.",
   STATUT_INCOMPATIBLE: "Cette commande a déjà été traitée par quelqu'un d'autre. Actualise la liste.",

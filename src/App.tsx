@@ -26,6 +26,7 @@ import Fournisseurs from './pages/admin/Fournisseurs';
 import Marges from './pages/admin/Marges';
 import ClientsRisque from './pages/admin/ClientsRisque';
 import Credits from './pages/admin/Credits';
+import CarteLivreurs from './pages/admin/CarteLivreurs';
 import Rapport from './pages/admin/Rapport';
 import Rentabilite from './pages/admin/Rentabilite';
 import { useStaffNoindex } from './lib/seo';
@@ -87,9 +88,10 @@ export default function App() {
             <Route path="/admin/marges" element={<StaffLayout need="fournisseurs"><Marges /></StaffLayout>} />
             <Route path="/admin/clients" element={<StaffLayout need="commandes"><ClientsRisque /></StaffLayout>} />
             <Route path="/admin/credits" element={<StaffLayout need="credits"><Credits /></StaffLayout>} />
+            <Route path="/admin/carte-livreurs" element={<StaffLayout need="commandes"><CarteLivreurs /></StaffLayout>} />
             <Route path="/admin/rapport" element={<StaffLayout need="analyses"><Rapport /></StaffLayout>} />
             <Route path="/admin/rentabilite" element={<StaffLayout need="analyses"><Rentabilite /></StaffLayout>} />
-            {import.meta.env.DEV && ([['tendances', <Tendances />], ['abonnement', <Abonnement />], ['fournisseurs', <Fournisseurs />], ['marges', <Marges />], ['clients', <ClientsRisque />], ['rapport', <Rapport />], ['rentabilite', <Rentabilite />], ['boutique', <ShopSettings />]] as const).map(([k, el]) =>
+            {import.meta.env.DEV && ([['tendances', <Tendances />], ['abonnement', <Abonnement />], ['fournisseurs', <Fournisseurs />], ['marges', <Marges />], ['clients', <ClientsRisque />], ['rapport', <Rapport />], ['rentabilite', <Rentabilite />], ['boutique', <ShopSettings />], ['produits', <Products />], ['credits', <Credits />], ['carte-livreurs', <CarteLivreurs />]] as const).map(([k, el]) =>
               <Route key={k} path={`/apercu/${k}`} element={<Apercu>{el}</Apercu>} />)}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

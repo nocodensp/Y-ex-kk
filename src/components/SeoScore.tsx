@@ -54,3 +54,22 @@ export function SeoScorePanel({ result, slug, name, price, description }: { resu
     </section>
   );
 }
+
+/** Petit score en direct sous un champ : note de la partie, note totale et le prochain conseil à suivre. */
+export function SeoFieldHint({ result, keys }: { result: SeoResult; keys: string[] }) {
+  const secs = result.sections.filter((s) => keys.includes(s.key));
+  if (!secs.length) return null;
+  const score = secs.reduce((a, s) => a + s.score, 0), max = secs.reduce((a, s) => a + s.max, 0);
+  const lvl = score >= max * 0.75 ? 'bon' : score >= max * 0.4 ? 'moyen' : 'faible';
+  const tip = secs.flatMap((s) => s.checks).find((c) => !c.ok);
+  return (
+    <span className="seo-hint" aria-live="polite">
+      <span className="seo-hint-top">
+        <span className="seo-bar"><span className={`seo-${lvl}`} style={{ width: `${(score / max) * 100}%` }} /></span>
+        <b className={`seo-txt-${lvl}`}>{Math.round(score)}/{max}</b>
+        <span className="muted">· score SEO total</span> <SeoBadge score={result.total} level={result.level} />
+      </span>
+      <span className={tip ? '' : 'seo-txt-bon'}>{tip ? `${tip.points > 0 ? '◐' : '○'} ${tip.text}` : '✓ Parfait pour cette partie'}</span>
+    </span>
+  );
+}

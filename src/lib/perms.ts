@@ -88,6 +88,7 @@ export const NAV_LINKS: { group: NavGroupKey; perm: Perm; path: string; label: s
   { group: 'ventes', perm: 'commandes', path: '/admin/commandes', label: 'Commandes', help: 'Toutes les commandes et les livreurs' },
   { group: 'ventes', perm: 'appels', path: '/appels', label: 'Appels', help: 'Confirmer les commandes par téléphone' },
   { group: 'ventes', perm: 'livraison', path: '/livraison', label: 'Mes livraisons', help: 'Mes colis à livrer' },
+  { group: 'ventes', perm: 'commandes', path: '/admin/carte-livreurs', label: 'Carte des livreurs', help: 'Où sont les livreurs, en direct' },
   { group: 'ventes', perm: 'commandes', path: '/admin/paiements', label: 'Paiements livreurs', help: 'Frais dus et argent remis' },
   { group: 'ventes', perm: 'credits', path: '/admin/credits', label: 'Crédits clients', help: 'Qui doit payer, quand, rappels' },
   { group: 'ventes', perm: 'commandes', path: '/admin/clients', label: 'Clients à surveiller', help: 'Refus répétés, numéros bloqués' },

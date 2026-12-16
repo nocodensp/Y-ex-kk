@@ -1,10 +1,12 @@
-import { useState } from 'react';
-import { supabase, errorMessage, type Order } from '../../lib/supabase';
+import { useEffect, useState } from 'react';
+import { supabase, errorMessage, type Order, type Zone } from '../../lib/supabase';
+import { directionsLink } from '../../lib/geo';
 import { useOrders } from '../../lib/useOrders';
 import { useAuth } from '../../lib/auth';
 import { fcfa, itemsLabel, PAYMENT_LABEL, phone as fmtPhone, startOfToday, telLink, waLink } from '../../lib/format';
 import { Empty, Icon, Modal, Spinner, StatusPill } from '../../components/ui';
 import { shopName } from '../../lib/settings';
+import { endTour, notePoint, startTour, useTracking, type TrackState } from '../../lib/tracking';
 
 const FAIL_REASONS = ['Client injoignable', 'Client absent', 'Refus du produit', 'Pas d\'argent sur place', 'Reporté à plus tard', 'Adresse introuvable'];
 
@@ -33,6 +35,10 @@ export default function Deliveries() {
   const deliveryFees = done.reduce((s, o) => s + o.delivery_fee, 0);
   const payoutDue = done.filter((o) => !o.driver_fee_paid_at).reduce((s, o) => s + o.delivery_fee, 0);
   const payoutPaid = deliveryFees - payoutDue;
+  const t = useTracking(me);
+  const [zones, setZones] = useState<Zone[]>([]);
+  useEffect(() => { void supabase.from('zones').select('*').then(({ data }) => setZones((data ?? []) as Zone[])); }, []);
+  const zoneFor = (o: Order) => zones.find((z) => z.id === o.zone_id) ?? zones.find((z) => z.name === o.zone_label);
   const byZone = todo.reduce<Record<string, Order[]>>((acc, o) => { (acc[o.zone_label] ??= []).push(o); return acc; }, {});
 
   return (
@@ -50,13 +56,16 @@ export default function Deliveries() {
         <div className="kpi"><span className="l">À remettre à la boutique</span><span className="v" style={{ fontSize: 22, color: cashToRemit ? 'var(--braise)' : 'var(--ok)' }}>{fcfa(cashToRemit)}</span><span className="s">{declared.length ? `${fcfa(declaredTotal)} envoyés, en attente de confirmation` : "tant que la boutique n'a pas confirmé"}</span></div>
         <div className="kpi"><span className="l">Frais gagnés aujourd'hui</span><span className="v" style={{ fontSize: 22 }}>{fcfa(deliveryFees)}</span><span className="s">{fcfa(payoutDue)} à recevoir · {fcfa(payoutPaid)} déjà versés</span></div>
       </div>
+      <TourBar t={t} pending={todo.length} />
       {error && <div className="alert alert-ko">{error}</div>}
       {loading ? <Spinner /> : todo.length === 0 ? (
         <div className="card"><Empty title="Rien à livrer pour l'instant">Tu recevras une alerte dès qu'une commande de ta zone est confirmée.</Empty></div>
       ) : Object.entries(byZone).map(([zone, list]) => (
         <section key={zone} className="stack">
-          <h2 style={{ fontSize: 17, display: 'flex', gap: 8, alignItems: 'center' }}><Icon name="pin" /> {zone} <span className="muted small">({list.length})</span></h2>
-          <div className="olist">{list.map((o) => <DeliveryCard key={o.id} o={o} onDone={reload} />)}</div>
+          <h2 style={{ fontSize: 17, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}><Icon name="pin" /> {zone} <span className="muted small">({list.length})</span>
+            {(() => { const z = zoneFor(list[0]); return z?.center_lat != null && z.center_lng != null
+              ? <a className="btn btn-soft btn-sm" href={directionsLink({ lat: z.center_lat, lng: z.center_lng })} target="_blank" rel="noreferrer">Itinéraire vers ce secteur</a> : null; })()}</h2>
+          <div className="olist">{list.map((o) => <DeliveryCard key={o.id} o={o} onDone={reload} tracking={t.active} />)}</div>
         </section>
       ))}
       {done.length > 0 && (
@@ -113,7 +122,7 @@ function DeclareCash({ orders, onClose, onDone }: { orders: Order[]; onClose: ()
   );
 }
 
-function DeliveryCard({ o, onDone }: { o: Order; onDone: () => void }) {
+function DeliveryCard({ o, onDone, tracking }: { o: Order; onDone: () => void; tracking: boolean }) {
   const [mode, setMode] = useState<null | 'paid' | 'fail'>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -129,6 +138,7 @@ function DeliveryCard({ o, onDone }: { o: Order; onDone: () => void }) {
     });
     setBusy(false);
     if (error) { setErr(errorMessage(error)); return; }
+    void notePoint(o.id, action); // position du colis, en arrière-plan
     setMode(null);
     onDone();
   }
@@ -150,10 +160,11 @@ function DeliveryCard({ o, onDone }: { o: Order; onDone: () => void }) {
         <a className="btn btn-primary" href={telLink(o.customer_phone)}><Icon name="phone" /> {fmtPhone(o.customer_phone)}</a>
         <a className="btn btn-soft" href={waLink(o.customer_phone, `Bonjour ${o.customer_name}, c'est le livreur ${shopName()}. J'arrive avec votre commande ${o.ref}.`)} target="_blank" rel="noreferrer"><Icon name="wa" /> WhatsApp</a>
       </div>
+      {!tracking && <div className="small alert alert-warn">Démarre ta tournée en haut de la page (localisation) pour pouvoir livrer ce colis.</div>}
       <div className="actions">
-        {o.status === 'confirmee' && <button className="btn btn-soft" onClick={() => act('en_route')} disabled={busy}><Icon name="truck" /> En route</button>}
-        <button className="btn btn-ok" onClick={() => setMode('paid')} disabled={busy}><Icon name="check" /> Livré et payé</button>
-        <button className="btn btn-ko" onClick={() => setMode('fail')} disabled={busy}>Échec</button>
+        {o.status === 'confirmee' && <button className="btn btn-soft" onClick={() => act('en_route')} disabled={busy || !tracking}><Icon name="truck" /> En route</button>}
+        <button className="btn btn-ok" onClick={() => setMode('paid')} disabled={busy || !tracking}><Icon name="check" /> Livré et payé</button>
+        <button className="btn btn-ko" onClick={() => setMode('fail')} disabled={busy || !tracking}>Échec</button>
       </div>
       {err && !mode && <div className="alert alert-ko">{err}</div>}
 
@@ -182,5 +193,30 @@ function DeliveryCard({ o, onDone }: { o: Order; onDone: () => void }) {
         </Modal>
       )}
     </article>
+  );
+}
+
+/** Tournée : partage de la position avec la boutique, seulement quand le livreur l'a démarrée */
+function TourBar({ t, pending }: { t: TrackState; pending: number }) {
+  const [confirmEnd, setConfirmEnd] = useState(false);
+  const ago = t.lastSent ? Math.max(0, Math.round((Date.now() - t.lastSent) / 1000)) : null;
+  return (
+    <div className={`tour-bar ${t.active ? 'on' : ''} ${!t.active && pending ? 'tour-gate' : ''}`}>
+      <div className="tour-txt">
+        {t.active ? <>
+          <b><span className="tour-dot" /> Tournée en cours : ta position est partagée avec la boutique</b>
+          <span className="small">Garde l'application ouverte. {ago !== null ? `Dernier envoi il y a ${ago < 60 ? `${ago} s` : `${Math.round(ago / 60)} min`}` : 'Recherche de la position…'}{t.accuracy ? ` · précision ${t.accuracy} m` : ''}</span>
+        </> : <>
+          <b>{pending ? `Tu as ${pending} colis : démarre ta tournée pour livrer` : 'Tu pars livrer ?'}</b>
+          <span className="small">La localisation est obligatoire pour livrer : la boutique suit la livraison. Ta position n'est partagée que pendant la tournée.</span>
+        </>}
+        {t.error && <span className="small tour-err">{t.error}</span>}
+      </div>
+      {t.active
+        ? (confirmEnd
+          ? <span className="row" style={{ gap: 8 }}><button className="btn btn-ghost btn-sm" onClick={() => setConfirmEnd(false)}>Non</button><button className="btn btn-primary btn-sm" onClick={() => { setConfirmEnd(false); void endTour(); }}>Oui, terminer</button></span>
+          : <button className="btn btn-ghost btn-sm" onClick={() => setConfirmEnd(true)} disabled={pending > 0} title={pending ? 'Livre tes colis ou signale un échec avant de terminer' : undefined}>Terminer ma tournée</button>)
+        : <button className="btn btn-primary" onClick={() => void startTour()} disabled={t.starting}><Icon name="pin" size={16} /> {t.starting ? 'Localisation…' : 'Je démarre ma tournée'}</button>}
+    </div>
   );
 }
