@@ -6,7 +6,7 @@ import { Icon, Modal } from '../../components/ui';
 import { RichText } from '../../components/RichText';
 import { ChipList, DangerConfirm, EmptyState, ModalFoot, ModalHead, Note, PageHeader, Panel, SectionTitle, Tabs, type TabItem } from '../../components/kit';
 import {
-  COUNTRIES, countryName, currentSeason, daysUntil, metaAds, MONTHS, nextSeason, seasonsFor, tiktokSearch,
+  COUNTRIES, countryName, currentSeason, daysUntil, linkTarget, metaAds, MONTHS, nextSeason, openExternal, seasonsFor, tiktokSearch,
   trendsEmbed, trendsExplore, upcomingEvents,
 } from '../../lib/calendrier';
 
@@ -66,8 +66,8 @@ function IdeaPanel({ idea, country, onClose, onIa }: { idea: string; country: st
       </div>
       <div className="link-tiles">
         <a className="link-tile" href={trendsExplore(q, country)} target="_blank" rel="noreferrer"><Icon name="up" size={18} /> Courbe Google Trends <Icon name="external" size={15} /></a>
-        <a className="link-tile" href={metaAds(q, country)} target="_blank" rel="noreferrer"><Icon name="target" size={18} /> Pubs Facebook <Icon name="external" size={15} /></a>
-        <a className="link-tile" href={tiktokSearch(`${q} ${countryName(country)}`)} target="_blank" rel="noreferrer"><Icon name="bolt" size={18} /> Vidéos TikTok <Icon name="external" size={15} /></a>
+        <a className="link-tile" href={metaAds(q, country)} target={linkTarget(metaAds(q, country))} rel="noreferrer"><Icon name="target" size={18} /> Pubs Facebook <Icon name="external" size={15} /></a>
+        <a className="link-tile" href={tiktokSearch(`${q} ${countryName(country)}`)} target={linkTarget(tiktokSearch(''))} rel="noreferrer"><Icon name="bolt" size={18} /> Vidéos TikTok <Icon name="external" size={15} /></a>
       </div>
       <p className="small muted">Si la courbe ne s’affiche pas, Google limite parfois l’affichage intégré : ouvre « Courbe Google Trends ».</p>
       <ModalFoot>
@@ -228,7 +228,7 @@ const AD_TIPS = [
 ];
 function Pubs({ country }: { country: string }) {
   const [q, setQ] = useState('');
-  const go = (term: string) => window.open(metaAds(term, country), '_blank', 'noreferrer');
+  const go = (term: string) => openExternal(metaAds(term, country));
   return (
     <>
       <Panel icon="target" title="Ce que les autres vendeurs mettent en pub"
@@ -242,7 +242,7 @@ function Pubs({ country }: { country: string }) {
           <span className="small muted">Idées :</span>
           <ChipList items={AD_PRESETS} onPick={go} max={12} />
         </div>
-        <a className="btn-link" href={tiktokSearch(`${q || 'boutique'} ${countryName(country)}`)} target="_blank" rel="noreferrer">Chercher aussi sur TikTok <Icon name="external" size={14} /></a>
+        <a className="btn-link" href={tiktokSearch(`${q || 'boutique'} ${countryName(country)}`)} target={linkTarget(tiktokSearch(''))} rel="noreferrer">Chercher aussi sur TikTok <Icon name="external" size={14} /></a>
       </Panel>
       <SectionTitle title="Comment repérer une pub qui marche" />
       <div className="tips">

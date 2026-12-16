@@ -161,6 +161,29 @@ export const trendsEmbed = (keywords: string[], geo: string, time = 'today 12-m'
   const req = { comparisonItem: keywords.map((keyword) => ({ keyword, geo, time })), category: 0, property: '' };
   return `https://trends.google.com/trends/embed/explore/TIMESERIES?req=${encodeURIComponent(JSON.stringify(req))}&tz=0&hl=fr`;
 };
+const UA = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+const isAndroid = /Android/i.test(UA);
+const isMobile = isAndroid || /iPhone|iPad|iPod/i.test(UA);
+
+/** Sur Android, ouvre le lien dans Chrome au lieu de l'application (Facebook…) qui l'intercepte et n'affiche rien. */
+function inBrowser(url: string) {
+  if (!isAndroid) return url;
+  const u = new URL(url);
+  return `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(url)};end`;
+}
+/** Cible d'un lien externe : un lien « intent » Android ne doit pas ouvrir d'onglet vide. */
+export const linkTarget = (url: string) => (url.startsWith('intent:') ? undefined : '_blank');
+/** Ouvre un lien externe depuis un bouton (gère les liens « intent » Android). */
+export function openExternal(url: string) {
+  if (url.startsWith('intent:')) window.location.href = url;
+  else window.open(url, '_blank', 'noreferrer');
+}
+
 export const metaAds = (q: string, geo: string) =>
-  `https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=${geo}&q=${encodeURIComponent(q)}&search_type=keyword_unordered&media_type=all`;
-export const tiktokSearch = (q: string) => `https://www.tiktok.com/search?q=${encodeURIComponent(q)}`;
+  inBrowser(`https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=${geo}&q=${encodeURIComponent(q)}&search_type=keyword_unordered&media_type=all`);
+/** Sur téléphone, la recherche TikTok web exige l'application ou une connexion et reste vide :
+ *  on passe par Google Vidéos limité à TikTok (chaque vidéo s'ouvre ensuite normalement). */
+export const tiktokSearch = (q: string) =>
+  isMobile
+    ? inBrowser(`https://www.google.com/search?tbm=vid&q=${encodeURIComponent(`${q} site:tiktok.com`)}`)
+    : `https://www.tiktok.com/search?q=${encodeURIComponent(q)}`;
